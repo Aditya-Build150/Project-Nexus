@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import CodeWorkspace from "./CodeWorkspace";
+import ProjectsPanel from "./ProjectsPanel";
+import BuildPanel from "./BuildPanel";
+import AcademyPanel from "./AcademyPanel";
 import { Activity, ArrowUp, BookOpen, Code2, FolderKanban, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
@@ -98,7 +101,7 @@ export default function App() {
           <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Settings"><Settings2 size={17} /></button></div>
         </header>
         <section className="content">
-          {section === "Code" ? <CodeWorkspace /> : messages.length === 0 ? (
+          {section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => setSection("Code")} onCreate={() => setSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => setSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => setSection("Code")} /> : section === "Research" ? <div className="feature-page"><div className="feature-heading"><div className="code-kicker">NEXUS RESEARCH</div><h1>Research workspace.</h1><p>Research tools and source-backed reports are planned for a later milestone.</p></div><div className="empty-projects"><Microscope size={30}/><h2>Coming in a later milestone</h2><p>This section is not connected to live web research yet.</p></div></div> : messages.length === 0 ? (
             <div className="welcome">
               <div className="eyebrow">— YOUR AI CREATION WORKSPACE —</div>
               <div className="hero"><Sparkles size={24} /></div>
@@ -123,11 +126,11 @@ export default function App() {
           )}
         </section>
         <div className="composerwrap">
-          {section !== "Code" && <div className="composer">
+          {section === "Chat" && <div className="composer">
             <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder="Ask Nexus anything or describe what you want to build..." />
             <div><span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : "Backend API"}</span><button disabled={!prompt.trim() || busy} onClick={send}><ArrowUp size={18} /></button></div>
           </div>}
-          {section !== "Code" && <p className="disclaimer">Prototype · AI replies require a server-side provider key.</p> }
+          {section === "Chat" && <p className="disclaimer">Prototype · AI replies require a server-side provider key.</p> }
         </div>
       </main>
     </div>

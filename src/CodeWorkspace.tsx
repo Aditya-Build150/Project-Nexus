@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { getActiveProjectId, loadProjects, saveProject } from "./project-store";
 import { AlertCircle, CheckCircle2, Download, FileCode2, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 
 type Language = "JavaScript" | "TypeScript" | "Python" | "HTML" | "CSS";
@@ -37,7 +38,9 @@ function readSavedFiles(): FileEntry[] {
 }
 
 export default function CodeWorkspace() {
-  const [files, setFiles] = useState<FileEntry[]>(readSavedFiles);
+  const [projectId] = useState(() => getActiveProjectId());
+  const initialProject = loadProjects().find(project => project.id === projectId);
+  const [files, setFiles] = useState<FileEntry[]>(() => initialProject?.files || readSavedFiles());
   const [activeName, setActiveName] = useState(files[0].name);
   const [showChecks, setShowChecks] = useState(true);
   const [saved, setSaved] = useState(true);
@@ -53,11 +56,13 @@ export default function CodeWorkspace() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(files));
+      const existing = loadProjects().find(project => project.id === projectId);
+      saveProject({ id: projectId || "nexus-default-project", name: existing?.name || "My project", files, updatedAt: new Date().toISOString() });
       setSaved(true);
     } catch {
       setSaved(false);
     }
-  }, [files]);
+  }, [files, projectId]);
 
   useEffect(() => {
     if (language !== "JavaScript" && language !== "TypeScript") {
