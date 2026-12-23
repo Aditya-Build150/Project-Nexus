@@ -26,10 +26,6 @@ function inspectText(source: string): Finding[] {
   return findings;
 }
 
-function extension(language: Language) {
-  return ({ JavaScript: "js", TypeScript: "ts", Python: "py", HTML: "html", CSS: "css" })[language];
-}
-
 function readSavedFiles(): FileEntry[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
