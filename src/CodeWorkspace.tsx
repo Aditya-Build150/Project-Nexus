@@ -65,7 +65,7 @@ export default function CodeWorkspace() {
       .map(file => file.content.replace(new RegExp("<", "g"), "\\3C "))
       .join("\n");
     const scripts = files.filter(file => file.language === "JavaScript")
-      .map(file => file.content.replace(/<\/script/gi, "<\\/script"))
+      .map(file => file.content.replace(new RegExp("</script", "gi"), "<" + "\\" + "/script"))
       .join("\n;\n");
     const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; font-src data:; media-src data:; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
     const additions = policy + (styles ? "<style>" + styles + "</style>" : "") +
