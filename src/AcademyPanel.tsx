@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, CheckCircle2, ChevronRight, Code2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, Code2 } from "lucide-react";
 import { createProject, setActiveProject, type ProjectFile } from "./project-store";
 type Props = { onOpen: () => void };
 const lessons = [
