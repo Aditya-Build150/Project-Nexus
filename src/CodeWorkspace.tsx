@@ -48,7 +48,8 @@ export default function CodeWorkspace() {
   const [compilerResult, setCompilerResult] = useState<AnalysisResult | null>(null);
   const [analysisState, setAnalysisState] = useState<"idle" | "checking" | "done" | "error">("idle");
   const [analysisMessage, setAnalysisMessage] = useState("");
-  const [projectResult, setProjectResult] = useState<ProjectResult | null>(null);\n  const [projectCheckState, setProjectCheckState] = useState<"idle" | "checking" | "done" | "error">("idle");
+  const [projectResult, setProjectResult] = useState<ProjectResult | null>(null);
+  const [projectCheckState, setProjectCheckState] = useState<"idle" | "checking" | "done" | "error">("idle");
   const activeFile = files.find(file => file.name === activeName) || files[0];
   const source = activeFile.content;
   const language = activeFile.language;
