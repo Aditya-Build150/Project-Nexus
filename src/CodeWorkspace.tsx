@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { getActiveProjectId, loadProjects, saveProject } from "./project-store";
-import { AlertCircle, CheckCircle2, Download, FileCode2, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, Eye, FileCode2, Plus, RefreshCw, Save, ShieldCheck, Trash2 } from "lucide-react";
 
 type Language = "JavaScript" | "TypeScript" | "Python" | "HTML" | "CSS";
 type FileEntry = { name: string; language: Language; content: string };
@@ -55,6 +55,32 @@ export default function CodeWorkspace() {
   const language = activeFile.language;
   const findings = useMemo(() => inspectText(source), [source]);
   const lines = source.split("\n").length;
+  const [showPreview, setShowPreview] = useState(false);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const previewDocument = useMemo(() => {
+    const htmlFile = files.find(file => file.name.toLowerCase() === "index.html") ||
+      files.find(file => file.language === "HTML");
+    if (!htmlFile) return "";
+    const styles = files.filter(file => file.language === "CSS")
+      .map(file => file.content.replace(/<\\/style/gi, "\\\\3C /style"))
+      .join("\\n");
+    const scripts = files.filter(file => file.language === "JavaScript")
+      .map(file => file.content.replace(/<\\/script/gi, "<\\\\/script"))
+      .join("\\n;\\n");
+    const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; font-src data:; media-src data:; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+    const additions = policy + (styles ? "<style>" + styles + "</style>" : "") +
+      (scripts ? "<script>" + scripts + "</script>" : "");
+    let documentHtml = htmlFile.content;
+    if (/<head(?:\\s[^>]*)?>/i.test(documentHtml)) {
+      documentHtml = documentHtml.replace(/<head(?:\\s[^>]*)?>/i, match => match + additions);
+    } else if (/<html(?:\\s[^>]*)?>/i.test(documentHtml)) {
+      documentHtml = documentHtml.replace(/<html(?:\\s[^>]*)?>/i, match => match + "<head>" + additions + "</head>");
+    } else {
+      documentHtml = "<!doctype html><html><head>" + additions + "</head><body>" + documentHtml + "</body></html>";
+    }
+    return documentHtml;
+  }, [files]);
+
 
   useEffect(() => {
     try {
@@ -181,10 +207,16 @@ export default function CodeWorkspace() {
         <div className="project-name"><b>My project</b><small>{files.length} files · {saved ? "Saved on this device" : "Saving…"}</small></div>
         <div className="project-actions">
           <button onClick={addFile}><Plus size={14} /> New file</button>
+          <button onClick={() => setShowPreview(value => !value)} disabled={!files.some(file => file.language === "HTML")}><Eye size={14} /> {showPreview ? "Hide preview" : "Preview"}</button>
           <button onClick={runProjectChecks} disabled={projectCheckState === "checking"}><ShieldCheck size={14} /> {projectCheckState === "checking" ? "Checking…" : "Run project checks"}</button>
           <button onClick={downloadProject}><Download size={14} /> Export project</button>
         </div>
       </div>
+      {showPreview && <section className="preview-panel">
+        <div className="preview-heading"><div><Eye size={15} /> Browser preview <small>Isolated iframe · network access blocked</small></div><button onClick={() => setPreviewVersion(value => value + 1)}><RefreshCw size={13} /> Refresh</button></div>
+        {previewDocument ? <iframe key={previewVersion} title="Nexus project preview" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={previewDocument} /> : <p className="preview-empty">Add an HTML file to preview this project.</p>}
+        <p className="preview-note">Preview runs only inside a restricted browser frame. It cannot access the Nexus app's origin or make network requests. This is not a security guarantee for hostile code; do not preview code you do not trust.</p>
+      </section>}
       <div className="editor-toolbar">
         <div className="file-tabs">
           {files.map(file => <button key={file.name} className={file.name === activeName ? "file-tab active" : "file-tab"} onClick={() => setActiveName(file.name)}><FileCode2 size={14} />{file.name}</button>)}
