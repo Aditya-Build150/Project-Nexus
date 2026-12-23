@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import CodeWorkspace from "./CodeWorkspace";
 import { Activity, ArrowUp, BookOpen, Code2, FolderKanban, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
@@ -122,7 +123,7 @@ export default function App() {
           )}
         </section>
         <div className="composerwrap">
-          <div className="composer">
+          {section !== "Code" && <div className="composer">
             <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder={section === "Code" ? "Describe what you want to code..." : "Ask Nexus anything or describe what you want to build..."} />
             <div><span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : "Backend API"}</span><button disabled={!prompt.trim() || busy} onClick={send}><ArrowUp size={18} /></button></div>
           </div>
