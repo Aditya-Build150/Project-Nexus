@@ -8,5 +8,10 @@
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "test": "node --test"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "typescript": "^5.9.3"
+  }
 }
