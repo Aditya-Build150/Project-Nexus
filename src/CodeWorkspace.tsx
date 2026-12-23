@@ -6,7 +6,8 @@ type Language = "JavaScript" | "TypeScript" | "Python" | "HTML" | "CSS";
 type FileEntry = { name: string; language: Language; content: string };
 type Finding = { line: number; message: string; kind: "warning" | "info" };
 type CompilerDiagnostic = { code: number; category: "error" | "warning"; message: string; line: number; column: number };
-type AnalysisResult = { ok: boolean; diagnostics?: CompilerDiagnostic[]; errorCount?: number; warningCount?: number; infoCount?: number; error?: string; checkedBy?: string; executed?: boolean };\ntype ProjectResult = { ok: boolean; error?: string; executed?: boolean; checkedFiles?: number; skippedFiles?: number; diagnostics?: (CompilerDiagnostic & { fileName: string })[]; errorCount?: number; warningCount?: number; infoCount?: number; summary?: string };
+type AnalysisResult = { ok: boolean; diagnostics?: CompilerDiagnostic[]; errorCount?: number; warningCount?: number; infoCount?: number; error?: string; checkedBy?: string; executed?: boolean };
+type ProjectResult = { ok: boolean; error?: string; executed?: boolean; checkedFiles?: number; skippedFiles?: number; diagnostics?: (CompilerDiagnostic & { fileName: string })[]; errorCount?: number; warningCount?: number; infoCount?: number; summary?: string };
 
 const STORAGE_KEY = "nexus-code-project-v1";
 const starters: Record<Language, string> = {
