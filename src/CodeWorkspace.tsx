@@ -6,7 +6,7 @@ type Language = "JavaScript" | "TypeScript" | "Python" | "HTML" | "CSS";
 type FileEntry = { name: string; language: Language; content: string };
 type Finding = { line: number; message: string; kind: "warning" | "info" };
 type CompilerDiagnostic = { code: number; category: "error" | "warning"; message: string; line: number; column: number };
-type AnalysisResult = { ok: boolean; diagnostics?: CompilerDiagnostic[]; errorCount?: number; warningCount?: number; error?: string; checkedBy?: string; executed?: boolean };
+type AnalysisResult = { ok: boolean; diagnostics?: CompilerDiagnostic[]; errorCount?: number; warningCount?: number; infoCount?: number; error?: string; checkedBy?: string; executed?: boolean };\ntype ProjectResult = { ok: boolean; error?: string; executed?: boolean; checkedFiles?: number; skippedFiles?: number; diagnostics?: (CompilerDiagnostic & { fileName: string })[]; errorCount?: number; warningCount?: number; infoCount?: number; summary?: string };
 
 const STORAGE_KEY = "nexus-code-project-v1";
 const starters: Record<Language, string> = {
@@ -46,7 +46,7 @@ export default function CodeWorkspace() {
   const [saved, setSaved] = useState(true);
   const [compilerResult, setCompilerResult] = useState<AnalysisResult | null>(null);
   const [analysisState, setAnalysisState] = useState<"idle" | "checking" | "done" | "error">("idle");
-  const [analysisMessage, setAnalysisMessage] = useState("");
+  const [analysisMessage, setAnalysisMessage] = useState("");\n  const [projectResult, setProjectResult] = useState<ProjectResult | null>(null);\n  const [projectCheckState, setProjectCheckState] = useState<"idle" | "checking" | "done" | "error">("idle");
   const activeFile = files.find(file => file.name === activeName) || files[0];
   const source = activeFile.content;
   const language = activeFile.language;
@@ -65,12 +65,6 @@ export default function CodeWorkspace() {
   }, [files, projectId]);
 
   useEffect(() => {
-    if (language !== "JavaScript" && language !== "TypeScript") {
-      setCompilerResult(null);
-      setAnalysisState("idle");
-      setAnalysisMessage("Compiler diagnostics currently support JavaScript and TypeScript.");
-      return;
-    }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setAnalysisState("checking");
@@ -79,7 +73,7 @@ export default function CodeWorkspace() {
         const response = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: source, language: language === "JavaScript" ? "javascript" : "typescript", fileName: activeFile.name }),
+          body: JSON.stringify({ code: source, language: ({ JavaScript: "javascript", TypeScript: "typescript", Python: "python", HTML: "html", CSS: "css" } as const)[language], fileName: activeFile.name }),
           signal: controller.signal
         });
         const data = await response.json() as AnalysisResult;
@@ -94,6 +88,25 @@ export default function CodeWorkspace() {
     }, 650);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [activeFile.name, language, source]);
+
+  async function runProjectChecks() {
+    setProjectCheckState("checking");
+    setProjectResult(null);
+    try {
+      const response = await fetch("/api/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files })
+      });
+      const data = await response.json() as ProjectResult;
+      if (!response.ok || !data.ok) throw new Error(data.error || "Project checks could not be completed.");
+      setProjectResult(data);
+      setProjectCheckState("done");
+    } catch (error) {
+      setProjectCheckState("error");
+      setProjectResult({ ok: false, error: error instanceof Error ? error.message : "Could not reach the project checker." });
+    }
+  }
 
   function updateSource(next: string) {
     setFiles(current => current.map(file => file.name === activeName ? { ...file, content: next } : file));
@@ -165,7 +178,7 @@ export default function CodeWorkspace() {
         <div className="project-name"><b>My project</b><small>{files.length} files · {saved ? "Saved on this device" : "Saving…"}</small></div>
         <div className="project-actions">
           <button onClick={addFile}><Plus size={14} /> New file</button>
-          <button onClick={downloadProject}><Download size={14} /> Export project</button>
+          <button onClick={runProjectChecks} disabled={projectCheckState === "checking"}><ShieldCheck size={14} /> {projectCheckState === "checking" ? "Checking…" : "Run project checks"}</button>\n          <button onClick={downloadProject}><Download size={14} /> Export project</button>
         </div>
       </div>
       <div className="editor-toolbar">
@@ -183,13 +196,10 @@ export default function CodeWorkspace() {
         <div className="diagnostics-title"><div><CheckCircle2 size={16} /> Code diagnostics</div><span>{analysisState === "checking" ? "Checking…" : compilerResult ? (compilerResult.errorCount || 0) + " errors · " + (compilerResult.warningCount || 0) + " warnings" : findings.length + " quick findings"}</span></div>
         {analysisState === "error" && <div className="analysis-message error"><AlertCircle size={15} /> {analysisMessage}</div>}
         {analysisState === "checking" && <div className="analysis-message">Analyzing your code…</div>}
-        {compilerResult && compilerResult.diagnostics?.map((item, index) => <div className="finding compiler-finding" key={item.code + "-" + item.line + "-" + index}><AlertCircle size={15} /><b>Line {item.line}:{item.column}</b><span>{item.message}</span><small>{item.category} · TS{item.code}</small></div>)}
+        {compilerResult && compilerResult.diagnostics?.map((item, index) => <div className="finding compiler-finding" key={item.code + "-" + item.line + "-" + index}><AlertCircle size={15} /><b>Line {item.line}:{item.column}</b><span>{item.message}</span><small>{item.category} · {compilerResult.checkedBy || "static analysis"}</small></div>)}
         {compilerResult && compilerResult.diagnostics?.length === 0 && <div className="clean-state"><CheckCircle2 size={17} /> No syntax or type errors detected by this check.</div>}
-        {language !== "JavaScript" && language !== "TypeScript" && <>
-          {findings.length === 0 ? <div className="clean-state"><CheckCircle2 size={17} /> No basic text issues found.</div> : findings.map((finding, index) => <div className="finding" key={index}><AlertCircle size={15} /><b>Line {finding.line}</b><span>{finding.message}</span><small>{finding.kind}</small></div>)}
-          <div className="analysis-message">{analysisMessage}</div>
-        </>}
-        <p className="diagnostics-note">JavaScript syntax and TypeScript syntax/type checks run automatically. Other languages currently receive basic text checks. Analysis never executes code or proves a program correct.</p>
+        {analysisState === "done" && !compilerResult && <div className="analysis-message">{analysisMessage || "No result returned."}</div>}
+        <p className="diagnostics-note">JavaScript and TypeScript receive compiler diagnostics; Python, HTML and CSS receive rule-based static checks. Static checks do not execute code or prove a program correct.</p>
       </section>}
     </div>
   );
