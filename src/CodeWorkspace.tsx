@@ -68,8 +68,7 @@ export default function CodeWorkspace() {
       .map(file => file.content.replace(new RegExp("</script", "gi"), "<" + "\\" + "/script"))
       .join("\n;\n");
     const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; font-src data:; media-src data:; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
-    const additions = policy + (styles ? "<style>" + styles + "</style>" : "") +
-      (scripts ? "<script>" + scripts + "</script>" : "");
+    const additions = policy + (styles ? "<style>" + styles + "</style>" : "");
     let documentHtml = htmlFile.content;
     if (/<head(?:\s[^>]*)?>/i.test(documentHtml)) {
       documentHtml = documentHtml.replace(/<head(?:\s[^>]*)?>/i, match => match + additions);
@@ -77,6 +76,16 @@ export default function CodeWorkspace() {
       documentHtml = documentHtml.replace(/<html(?:\s[^>]*)?>/i, match => match + "<head>" + additions + "</head>");
     } else {
       documentHtml = "<!doctype html><html><head>" + additions + "</head><body>" + documentHtml + "</body></html>";
+    }
+    if (scripts) {
+      const scriptTag = "<script>" + scripts + "</script>";
+      if (/<\/body>/i.test(documentHtml)) {
+        documentHtml = documentHtml.replace(/<\/body>/i, scriptTag + "</body>");
+      } else if (/<\/html>/i.test(documentHtml)) {
+        documentHtml = documentHtml.replace(/<\/html>/i, "<body>" + scriptTag + "</body></html>");
+      } else {
+        documentHtml += scriptTag;
+      }
     }
     return documentHtml;
   }, [files]);
