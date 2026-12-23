@@ -62,7 +62,7 @@ export default function CodeWorkspace() {
       files.find(file => file.language === "HTML");
     if (!htmlFile) return "";
     const styles = files.filter(file => file.language === "CSS")
-      .map(file => file.content.replace(/</g, "\\3C "))
+      .map(file => file.content.replace(new RegExp("<", "g"), "\\3C "))
       .join("\n");
     const scripts = files.filter(file => file.language === "JavaScript")
       .map(file => file.content.replace(/<\/script/gi, "<\\/script"))
