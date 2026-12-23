@@ -1,5 +1,119 @@
 import { useState } from "react";
 import { Activity, ArrowUp, BookOpen, Code2, FolderKanban, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X } from "lucide-react";
+
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
-const items = [{name:"Chat" as const,icon:MessageSquare,hint:"Talk through ideas"},{name:"Code" as const,icon:Code2,hint:"Write and check code"},{name:"Build" as const,icon:Layers3,hint:"Create applications"},{name:"Research" as const,icon:Microscope,hint:"Explore a topic"},{name:"Projects" as const,icon:FolderKanban,hint:"Your workspace"},{name:"Academy" as const,icon:BookOpen,hint:"Learn by building"}];
-export default function App(){const [section,setSection]=useState<Section>("Chat");const [prompt,setPrompt]=useState("");const [mobile,setMobile]=useState(false);const [messages,setMessages]=useState<{role:"user"|"nexus";text:string}[]>([]);function send(){const value=prompt.trim();if(!value)return;setMessages(v=>[...v,{role:"user",text:value},{role:"nexus",text:"The Nexus interface is ready. The AI model connection is the next milestone. This is currently a local demo response, not live AI output."}]);setPrompt("");}return <div className="shell"><aside className={mobile?"sidebar open":"sidebar"}><div className="brand"><div className="brandmark"><Sparkles size={19}/></div><div><b>NEXUS</b><small>AI WORKSPACE</small></div><button className="close" onClick={()=>setMobile(false)}><X size={18}/></button></div><button className="new" onClick={()=>{setSection("Chat");setMessages([]);setMobile(false)}}><Plus size={16}/> New conversation</button><div className="navlabel">WORKSPACE</div><nav>{items.map(({name,icon:Icon,hint})=><button key={name} className={section===name?"nav active":"nav"} onClick={()=>{setSection(name);setMobile(false)}}><Icon size={18}/><span>{name}</span><small>{hint}</small></button>)}</nav><div className="sidefoot"><i/> <div><b>Nexus Core</b><small>Prototype · v0.1</small></div></div></aside><main><header><button className="hamb" onClick={()=>setMobile(true)}><Menu size={20}/></button><div className="crumb">Workspace <span>/</span> <b>{section}</b></div><div className="model">● Model gateway not connected <button aria-label="Settings"><Settings2 size={17}/></button></div></header><section className="content">{messages.length===0?<div className="welcome"><div className="eyebrow">— YOUR AI CREATION WORKSPACE —</div><div className="hero"><Sparkles size={24}/></div><h1>Make something<br/><em>meaningful.</em></h1><p>Think, learn, code and build — with one workspace that grows with your ideas.</p><div className="cards">{items.slice(1,5).map(({name,icon:Icon,hint})=><button key={name} onClick={()=>setSection(name)}><Icon size={19}/><b>{name}</b><small>{hint}</small></button>)}</div><div className="note"><Activity size={15}/> First milestone: connect the AI model gateway and make conversations live.</div></div>:<div className="conversation"><h2><Sparkles size={18}/> Nexus conversation</h2>{messages.map((m,i)=><article className={m.role} key={i}><b>{m.role==="user"?"You":"Nexus"}</b><p>{m.text}</p></article>)}</div>}</section><div className="composerwrap"><div className="composer"><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}}} placeholder={section==="Code"?"Describe what you want to code...":"Ask Nexus anything or describe what you want to build..."}/><div><span><Terminal size={13}/> Nexus assistant · AI connection pending</span><button disabled={!prompt.trim()} onClick={send}><ArrowUp size={18}/></button></div></div><p className="disclaimer">Early prototype · Responses are demo messages, not live AI output.</p></div></main></div>}
+type Message = { role: "user" | "assistant"; content: string };
+
+const API_URL = import.meta.env.VITE_NEXUS_API_URL || "http://localhost:8787";
+const items = [
+  { name: "Chat" as const, icon: MessageSquare, hint: "Talk through ideas" },
+  { name: "Code" as const, icon: Code2, hint: "Write and check code" },
+  { name: "Build" as const, icon: Layers3, hint: "Create applications" },
+  { name: "Research" as const, icon: Microscope, hint: "Explore a topic" },
+  { name: "Projects" as const, icon: FolderKanban, hint: "Your workspace" },
+  { name: "Academy" as const, icon: BookOpen, hint: "Learn by building" }
+];
+
+export default function App() {
+  const [section, setSection] = useState<Section>("Chat");
+  const [prompt, setPrompt] = useState("");
+  const [mobile, setMobile] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function send() {
+    const value = prompt.trim();
+    if (!value || busy) return;
+    const nextMessages: Message[] = [...messages, { role: "user", content: value }];
+    setMessages(nextMessages);
+    setPrompt("");
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch(API_URL + "/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: nextMessages })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error?.message || "Nexus could not complete the request.");
+      }
+      if (typeof data.reply !== "string" || !data.reply.trim()) {
+        throw new Error("The API returned an empty response.");
+      }
+      setMessages(current => [...current, { role: "assistant", content: data.reply }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not connect to the Nexus API.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function newConversation() {
+    setSection("Chat");
+    setMessages([]);
+    setError("");
+    setMobile(false);
+  }
+
+  return (
+    <div className="shell">
+      <aside className={mobile ? "sidebar open" : "sidebar"}>
+        <div className="brand">
+          <div className="brandmark"><Sparkles size={19} /></div>
+          <div><b>NEXUS</b><small>AI WORKSPACE</small></div>
+          <button className="close" onClick={() => setMobile(false)}><X size={18} /></button>
+        </div>
+        <button className="new" onClick={newConversation}><Plus size={16} /> New conversation</button>
+        <div className="navlabel">WORKSPACE</div>
+        <nav>{items.map(({ name, icon: Icon, hint }) => (
+          <button key={name} className={section === name ? "nav active" : "nav"} onClick={() => { setSection(name); setMobile(false); }}>
+            <Icon size={18} /><span>{name}</span><small>{hint}</small>
+          </button>
+        ))}</nav>
+        <div className="sidefoot"><i /><div><b>Nexus Core</b><small>Prototype · v0.2</small></div></div>
+      </aside>
+      <main>
+        <header>
+          <button className="hamb" onClick={() => setMobile(true)}><Menu size={20} /></button>
+          <div className="crumb">Workspace <span>/</span> <b>{section}</b></div>
+          <div className="model">● API connection configured by server <button aria-label="Settings"><Settings2 size={17} /></button></div>
+        </header>
+        <section className="content">
+          {messages.length === 0 ? (
+            <div className="welcome">
+              <div className="eyebrow">— YOUR AI CREATION WORKSPACE —</div>
+              <div className="hero"><Sparkles size={24} /></div>
+              <h1>Make something<br /><em>meaningful.</em></h1>
+              <p>Think, learn, code and build — with one workspace that grows with your ideas.</p>
+              <div className="cards">{items.slice(1, 5).map(({ name, icon: Icon, hint }) => (
+                <button key={name} onClick={() => setSection(name)}><Icon size={19} /><b>{name}</b><small>{hint}</small></button>
+              ))}</div>
+              <div className="note"><Activity size={15} /> Nexus chat now sends requests to its backend API.</div>
+            </div>
+          ) : (
+            <div className="conversation">
+              <h2><Sparkles size={18} /> Nexus conversation</h2>
+              {messages.map((message, index) => (
+                <article className={message.role === "user" ? "user" : "nexus"} key={index}>
+                  <b>{message.role === "user" ? "You" : "Nexus"}</b><p>{message.content}</p>
+                </article>
+              ))}
+              {busy && <article className="nexus"><b>Nexus</b><p>Thinking…</p></article>}
+              {error && <div className="apierror"><b>Connection issue</b><p>{error}</p></div>}
+            </div>
+          )}
+        </section>
+        <div className="composerwrap">
+          <div className="composer">
+            <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder={section === "Code" ? "Describe what you want to code..." : "Ask Nexus anything or describe what you want to build..."} />
+            <div><span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : "Backend API"}</span><button disabled={!prompt.trim() || busy} onClick={send}><ArrowUp size={18} /></button></div>
+          </div>
+          <p className="disclaimer">Prototype · AI replies require a server-side provider key.</p>
+        </div>
+      </main>
+    </div>
+  );
+}
