@@ -35,3 +35,9 @@
 .finding small{color:#77889d;font:9px 'DM Mono'}
 .diagnostics-note{margin:0;padding:12px 15px;color:#71849b;font-size:10px;line-height:1.6;background:#0b1420}
 @media(max-width:760px){.code-heading{align-items:flex-start;flex-direction:column}.code-safe{white-space:normal}.editor-panel{min-height:290px}.editor-panel textarea{min-height:290px}.finding{align-items:flex-start;flex-wrap:wrap}.finding span{flex-basis:100%;padding-left:24px}}
+
+.analysis-message{display:flex;align-items:center;gap:8px;padding:12px 15px;color:#8ea5bd;font-size:11px;border-bottom:1px solid #ffffff0a}
+.analysis-message.error{color:#f0b987}
+.compiler-finding{align-items:flex-start}
+.compiler-finding b{min-width:86px}
+.compiler-finding small{white-space:nowrap}
