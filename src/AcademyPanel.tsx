@@ -28,10 +28,16 @@ function readProgress(): AcademyProgress {
     if (!value || typeof value !== "object") return fallback;
     const level: Pace = ["Beginner", "Guided", "Challenge"].includes(value.level) ? value.level : "Guided";
     const step = Number.isInteger(value.step) ? Math.min(lessons.length - 1, Math.max(0, value.step)) : 0;
-    const completed = Array.isArray(value.completed)
-      ? value.completed.filter((item: unknown): item is number => typeof item === "number" && Number.isInteger(item) && item >= 0 && item < lessons.length)
-      : [];
-    return { level, step, completed: [...new Set(completed)] };
+    const rawCompleted: unknown = (value as Record<string, unknown>).completed;
+    const completed: number[] = [];
+    if (Array.isArray(rawCompleted)) {
+      for (const item of rawCompleted as unknown[]) {
+        if (typeof item === "number" && Number.isInteger(item) && item >= 0 && item < lessons.length) {
+          completed.push(item);
+        }
+      }
+    }
+    return { level, step, completed: [...new Set<number>(completed)] };
   } catch {
     return fallback;
   }
