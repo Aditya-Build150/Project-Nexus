@@ -98,7 +98,7 @@ export default function App() {
           <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Settings"><Settings2 size={17} /></button></div>
         </header>
         <section className="content">
-          {messages.length === 0 ? (
+          {section === "Code" ? <CodeWorkspace /> : messages.length === 0 ? (
             <div className="welcome">
               <div className="eyebrow">— YOUR AI CREATION WORKSPACE —</div>
               <div className="hero"><Sparkles size={24} /></div>
@@ -127,7 +127,7 @@ export default function App() {
             <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder={section === "Code" ? "Describe what you want to code..." : "Ask Nexus anything or describe what you want to build..."} />
             <div><span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : "Backend API"}</span><button disabled={!prompt.trim() || busy} onClick={send}><ArrowUp size={18} /></button></div>
           </div>
-          <p className="disclaimer">Prototype · AI replies require a server-side provider key.</p>
+          {section !== "Code" && <p className="disclaimer">Prototype · AI replies require a server-side provider key.</p> }
         </div>
       </main>
     </div>
