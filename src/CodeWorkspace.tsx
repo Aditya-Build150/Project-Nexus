@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, FileCode2, Play, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileCode2, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 
 type Language = "JavaScript" | "TypeScript" | "Python" | "HTML" | "CSS";
+type FileEntry = { name: string; language: Language; content: string };
 type Finding = { line: number; message: string; kind: "warning" | "info" };
 type CompilerDiagnostic = { code: number; category: "error" | "warning"; message: string; line: number; column: number };
 type AnalysisResult = { ok: boolean; diagnostics?: CompilerDiagnostic[]; errorCount?: number; warningCount?: number; error?: string; checkedBy?: string; executed?: boolean };
 
+const STORAGE_KEY = "nexus-code-project-v1";
 const starters: Record<Language, string> = {
   JavaScript: 'function greet(name) {\n  console.log("Hello, " + name);\n}\n\ngreet("Nexus");\n',
   TypeScript: 'type User = { name: string };\n\nfunction greet(user: User): string {\n  return `Hello, ${user.name}`;\n}\n\nconsole.log(greet({ name: "Nexus" }));\n',
@@ -24,15 +26,42 @@ function inspectText(source: string): Finding[] {
   return findings;
 }
 
+function extension(language: Language) {
+  return ({ JavaScript: "js", TypeScript: "ts", Python: "py", HTML: "html", CSS: "css" })[language];
+}
+
+function readSavedFiles(): FileEntry[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (Array.isArray(parsed) && parsed.length && parsed.every(file =>
+      file && typeof file.name === "string" && typeof file.content === "string" &&
+      ["JavaScript", "TypeScript", "Python", "HTML", "CSS"].includes(file.language))) return parsed;
+  } catch { /* Ignore invalid or unavailable local data. */ }
+  return [{ name: "main.js", language: "JavaScript", content: starters.JavaScript }];
+}
+
 export default function CodeWorkspace() {
-  const [language, setLanguage] = useState<Language>("JavaScript");
-  const [source, setSource] = useState(starters.JavaScript);
+  const [files, setFiles] = useState<FileEntry[]>(readSavedFiles);
+  const [activeName, setActiveName] = useState(files[0].name);
   const [showChecks, setShowChecks] = useState(true);
-  const findings = useMemo(() => inspectText(source), [source]);
+  const [saved, setSaved] = useState(true);
   const [compilerResult, setCompilerResult] = useState<AnalysisResult | null>(null);
   const [analysisState, setAnalysisState] = useState<"idle" | "checking" | "done" | "error">("idle");
   const [analysisMessage, setAnalysisMessage] = useState("");
+  const activeFile = files.find(file => file.name === activeName) || files[0];
+  const source = activeFile.content;
+  const language = activeFile.language;
+  const findings = useMemo(() => inspectText(source), [source]);
   const lines = source.split("\n").length;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(files));
+      setSaved(true);
+    } catch {
+      setSaved(false);
+    }
+  }, [files]);
 
   useEffect(() => {
     if (language !== "JavaScript" && language !== "TypeScript") {
@@ -41,7 +70,6 @@ export default function CodeWorkspace() {
       setAnalysisMessage("Compiler diagnostics currently support JavaScript and TypeScript.");
       return;
     }
-
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setAnalysisState("checking");
@@ -50,11 +78,7 @@ export default function CodeWorkspace() {
         const response = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            code: source,
-            language: language === "JavaScript" ? "javascript" : "typescript",
-            fileName: language === "JavaScript" ? "main.js" : "main.ts"
-          }),
+          body: JSON.stringify({ code: source, language: language === "JavaScript" ? "javascript" : "typescript", fileName: activeFile.name }),
           signal: controller.signal
         });
         const data = await response.json() as AnalysisResult;
@@ -67,55 +91,104 @@ export default function CodeWorkspace() {
         setAnalysisMessage(error instanceof Error ? error.message : "Could not reach the code analyzer.");
       }
     }, 650);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [activeFile.name, language, source]);
 
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [language, source]);
+  function updateSource(next: string) {
+    setFiles(current => current.map(file => file.name === activeName ? { ...file, content: next } : file));
+    setSaved(false);
+  }
 
-  function changeLanguage(next: Language) {
-    setLanguage(next);
-    setSource(starters[next]);
-    setShowChecks(true);
+  function addFile() {
+    const raw = window.prompt("New file name (example: app.js or styles.css)");
+    if (!raw) return;
+    const name = raw.trim();
+    if (!/^[\w.-]+$/.test(name) || !name.includes(".")) {
+      window.alert("Use a simple file name with an extension, such as app.js.");
+      return;
+    }
+    if (files.some(file => file.name === name)) {
+      window.alert("A file with that name already exists.");
+      return;
+    }
+    const ext = name.split(".").pop()?.toLowerCase();
+    const languageByExtension: Record<string, Language> = { js: "JavaScript", jsx: "JavaScript", ts: "TypeScript", tsx: "TypeScript", py: "Python", html: "HTML", css: "CSS" };
+    const nextLanguage = ext ? languageByExtension[ext] : undefined;
+    if (!nextLanguage) {
+      window.alert("Supported extensions: js, jsx, ts, tsx, py, html, css.");
+      return;
+    }
+    setFiles(current => [...current, { name, language: nextLanguage, content: starters[nextLanguage] }]);
+    setActiveName(name);
+  }
+
+  function removeFile() {
+    if (files.length === 1) {
+      window.alert("A project must contain at least one file.");
+      return;
+    }
+    if (!window.confirm(`Delete ${activeName} from this project?`)) return;
+    const remaining = files.filter(file => file.name !== activeName);
+    setFiles(remaining);
+    setActiveName(remaining[0].name);
+  }
+
+  function downloadFile() {
+    const blob = new Blob([source], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = activeName;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadProject() {
+    const bundle = files.map(file => `===== ${file.name} =====\n${file.content}`).join("\n\n");
+    const blob = new Blob([bundle], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "nexus-project-source.txt";
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
     <div className="code-workspace">
       <div className="code-heading">
-        <div><div className="code-kicker">NEXUS CODE · EARLY PREVIEW</div><h1>Build with clarity.</h1><p>Edit code and get lightweight feedback as you work.</p></div>
+        <div><div className="code-kicker">NEXUS CODE · EARLY PREVIEW</div><h1>Build with clarity.</h1><p>Edit a multi-file project and get feedback as you work.</p></div>
         <div className="code-safe"><ShieldCheck size={15} /> Static analysis · code is not executed</div>
       </div>
+      <div className="project-toolbar">
+        <div className="project-name"><b>My project</b><small>{files.length} files · {saved ? "Saved on this device" : "Saving…"}</small></div>
+        <div className="project-actions">
+          <button onClick={addFile}><Plus size={14} /> New file</button>
+          <button onClick={downloadProject}><Download size={14} /> Export project</button>
+        </div>
+      </div>
       <div className="editor-toolbar">
-        <div className="file-tab"><FileCode2 size={15} /> main.{language === "JavaScript" ? "js" : language === "TypeScript" ? "ts" : language === "Python" ? "py" : language.toLowerCase()}</div>
-        <label className="language-picker">Language
-          <select value={language} onChange={event => changeLanguage(event.target.value as Language)}>
-            {Object.keys(starters).map(name => <option key={name} value={name}>{name}</option>)}
-          </select>
-        </label>
+        <div className="file-tabs">
+          {files.map(file => <button key={file.name} className={file.name === activeName ? "file-tab active" : "file-tab"} onClick={() => setActiveName(file.name)}><FileCode2 size={14} />{file.name}</button>)}
+        </div>
+        <div className="file-actions"><span className="save-state"><Save size={13} /> {saved ? "Saved" : "Saving"}</span><button aria-label="Download current file" title="Download current file" onClick={downloadFile}><Download size={14} /></button><button aria-label="Delete current file" title="Delete current file" onClick={removeFile}><Trash2 size={14} /></button></div>
       </div>
       <div className="editor-panel">
         <div className="line-numbers" aria-hidden="true">{Array.from({ length: lines }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
-        <textarea aria-label="Code editor" spellCheck={false} value={source} onChange={event => setSource(event.target.value)} />
+        <textarea aria-label="Code editor" spellCheck={false} value={source} onChange={event => updateSource(event.target.value)} />
       </div>
-      <div className="editor-footer"><span>{lines} lines · {source.length} characters</span><button onClick={() => setShowChecks(value => !value)}><Play size={14} /> {showChecks ? "Hide checks" : "Show checks"}</button></div>
+      <div className="editor-footer"><span>{lines} lines · {source.length} characters · {language}</span><button onClick={() => setShowChecks(value => !value)}>{showChecks ? "Hide checks" : "Show checks"}</button></div>
       {showChecks && <section className="diagnostics">
         <div className="diagnostics-title"><div><CheckCircle2 size={16} /> Code diagnostics</div><span>{analysisState === "checking" ? "Checking…" : compilerResult ? (compilerResult.errorCount || 0) + " errors · " + (compilerResult.warningCount || 0) + " warnings" : findings.length + " quick findings"}</span></div>
         {analysisState === "error" && <div className="analysis-message error"><AlertCircle size={15} /> {analysisMessage}</div>}
         {analysisState === "checking" && <div className="analysis-message">Analyzing your code…</div>}
-        {compilerResult && compilerResult.diagnostics?.map((item, index) => (
-          <div className="finding compiler-finding" key={item.code + "-" + item.line + "-" + index}>
-            <AlertCircle size={15} /><b>Line {item.line}:{item.column}</b><span>{item.message}</span><small>{item.category} · TS{item.code}</small>
-          </div>
-        ))}
+        {compilerResult && compilerResult.diagnostics?.map((item, index) => <div className="finding compiler-finding" key={item.code + "-" + item.line + "-" + index}><AlertCircle size={15} /><b>Line {item.line}:{item.column}</b><span>{item.message}</span><small>{item.category} · TS{item.code}</small></div>)}
         {compilerResult && compilerResult.diagnostics?.length === 0 && <div className="clean-state"><CheckCircle2 size={17} /> No syntax or type errors detected by this check.</div>}
-        {(language === "Python" || language === "HTML" || language === "CSS") && <>
-          {findings.length === 0 ? <div className="clean-state"><CheckCircle2 size={17} /> No basic text issues found.</div> : findings.map((finding, index) => (
-            <div className="finding" key={index}><AlertCircle size={15} /><b>Line {finding.line}</b><span>{finding.message}</span><small>{finding.kind}</small></div>
-          ))}
+        {language !== "JavaScript" && language !== "TypeScript" && <>
+          {findings.length === 0 ? <div className="clean-state"><CheckCircle2 size={17} /> No basic text issues found.</div> : findings.map((finding, index) => <div className="finding" key={index}><AlertCircle size={15} /><b>Line {finding.line}</b><span>{finding.message}</span><small>{finding.kind}</small></div>)}
           <div className="analysis-message">{analysisMessage}</div>
         </>}
-        <p className="diagnostics-note">JavaScript syntax and TypeScript syntax/type checks run automatically after a short pause while you type. These are static checks only: they do not execute your code, run project tests, or prove that a program is correct.</p>
+        <p className="diagnostics-note">JavaScript syntax and TypeScript syntax/type checks run automatically. Other languages currently receive basic text checks. Analysis never executes code or proves a program correct.</p>
       </section>}
     </div>
   );
