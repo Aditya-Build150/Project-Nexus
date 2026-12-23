@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { analyzeSource } from "./code-analyzer.js";
+import { analyzeSource, analyzeProject } from "./code-analyzer.js";
 
 const PORT = Number(process.env.PORT || 8787);
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "http://localhost:5173";
@@ -141,6 +141,17 @@ export function createNexusServer() {
           ok: false,
           error: error.message || "The code could not be analyzed."
         });
+      }
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/test") {
+      try {
+        const body = await readJson(request);
+        const result = analyzeProject(body.files);
+        sendJson(response, result.ok ? 200 : 400, result);
+      } catch (error) {
+        sendJson(response, error.statusCode || 400, { ok: false, error: error.message || "The project could not be checked." });
       }
       return;
     }

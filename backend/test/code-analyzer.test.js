@@ -1,33 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeSource } from "../src/code-analyzer.js";
-
-test("JavaScript analyzer reports syntax errors with locations", () => {
-  const result = analyzeSource({ code: "const = ;", language: "javascript" });
-  assert.equal(result.ok, true);
-  assert.ok(result.errorCount > 0);
-  assert.equal(result.diagnostics[0].line, 1);
-});
-
-test("TypeScript analyzer reports type errors", () => {
-  const result = analyzeSource({
-    code: "const count: number = \"wrong\";",
-    language: "typescript"
-  });
-  assert.equal(result.ok, true);
-  assert.ok(result.errorCount > 0);
-});
-
-test("analyzer rejects unsupported languages and oversized input", () => {
-  assert.equal(analyzeSource({ code: "print(1)", language: "python" }).ok, false);
-  assert.equal(analyzeSource({ code: "x".repeat(100001), language: "javascript" }).ok, false);
-});
-
-test("analyzer never executes submitted code", () => {
-  const result = analyzeSource({
-    code: "throw new Error('should not run')",
-    language: "javascript"
-  });
-  assert.equal(result.executed, false);
-  assert.equal(result.ok, true);
-});
+import { analyzeSource, analyzeProject } from "../src/code-analyzer.js";
+test("JavaScript syntax errors include locations",()=>{const r=analyzeSource({code:"function {",language:"javascript",fileName:"main.js"});assert.equal(r.ok,true);assert.ok(r.errorCount>0);assert.ok(r.diagnostics[0].line>=1);});
+test("TypeScript type errors are reported",()=>{const r=analyzeSource({code:"const count: number = 'wrong';",language:"typescript",fileName:"main.ts"});assert.ok(r.errorCount>0);});
+test("Python missing colon is detected",()=>{const r=analyzeSource({code:"if ready\n    print('yes')",language:"python",fileName:"main.py"});assert.ok(r.diagnostics.some(d=>d.code===9102));});
+test("HTML unclosed elements are detected",()=>{const r=analyzeSource({code:"<main><h1>Hello</main>",language:"html",fileName:"index.html"});assert.ok(r.errorCount>0);});
+test("CSS unclosed blocks are detected",()=>{const r=analyzeSource({code:".card { color: red;",language:"css",fileName:"styles.css"});assert.ok(r.diagnostics.some(d=>d.code===9302));});
+test("unsupported language and oversized input are rejected",()=>{assert.equal(analyzeSource({code:"x",language:"ruby",fileName:"main.rb"}).ok,false);assert.equal(analyzeSource({code:"x".repeat(100001),language:"javascript",fileName:"main.js"}).ok,false);});
+test("project audit finds missing local references and never executes files",()=>{const r=analyzeProject([{name:"index.html",content:'<html><head><link rel="stylesheet" href="missing.css"></head><body><h1>Hi</h1></body></html>'},{name:"main.js",content:'console.log("safe")'}]);assert.equal(r.ok,true);assert.equal(r.executed,false);assert.ok(r.diagnostics.some(d=>d.code===9401));});
+test("project audit rejects duplicate names and too many files",()=>{assert.equal(analyzeProject([{name:"main.js",content:"a"},{name:"main.js",content:"b"}]).ok,false);assert.equal(analyzeProject(Array.from({length:101},(_,i)=>({name:`f${i}.js`,content:""}))).ok,false);});

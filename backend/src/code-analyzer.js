@@ -1,84 +1,13 @@
 import ts from "typescript";
-
-const SUPPORTED_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx"]);
-const MAX_SOURCE_CHARS = 100_000;
-
-export function analyzeSource({ code, language, fileName }) {
-  if (typeof code !== "string" || !code.trim()) {
-    return { ok: false, error: "Add some code before running diagnostics." };
-  }
-  if (code.length > MAX_SOURCE_CHARS) {
-    return { ok: false, error: "Code is too large. The current limit is 100,000 characters." };
-  }
-
-  const extensionByLanguage = {
-    typescript: ".ts",
-    tsx: ".tsx",
-    javascript: ".js",
-    javascriptreact: ".jsx"
-  };
-  const extension = extensionByLanguage[language];
-  if (!extension) {
-    return { ok: false, error: "This analyzer currently supports JavaScript, JSX, TypeScript and TSX." };
-  }
-
-  const safeName = typeof fileName === "string" && /^[\w.-]+$/.test(fileName)
-    ? fileName
-    : `main${extension}`;
-  const normalizedName = safeName.endsWith(extension) ? safeName : `main${extension}`;
-  const sourceFile = ts.createSourceFile(normalizedName, code, ts.ScriptTarget.Latest, true,
-    extension.includes("x") ? ts.ScriptKind.TSX :
-      extension === ".ts" ? ts.ScriptKind.TS : ts.ScriptKind.JS);
-
-  const syntactic = sourceFile.parseDiagnostics.map(diagnostic =>
-    formatDiagnostic(diagnostic, sourceFile));
-  let semantic = [];
-
-  if (extension === ".ts" || extension === ".tsx") {
-    const options = {
-      noEmit: true,
-      strict: true,
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      jsx: ts.JsxEmit.ReactJSX,
-      skipLibCheck: true
-    };
-    const host = ts.createCompilerHost(options);
-    const originalGetSourceFile = host.getSourceFile.bind(host);
-    host.getSourceFile = (name, languageVersion, onError, shouldCreateNewSourceFile) =>
-      name === normalizedName
-        ? sourceFile
-        : originalGetSourceFile(name, languageVersion, onError, shouldCreateNewSourceFile);
-    host.fileExists = ((original) => name => name === normalizedName || original(name))(host.fileExists.bind(host));
-    host.readFile = ((original) => name => name === normalizedName ? code : original(name))(host.readFile.bind(host));
-    const program = ts.createProgram([normalizedName], options, host);
-    semantic = ts.getPreEmitDiagnostics(program)
-      .filter(diagnostic => diagnostic.file?.fileName === normalizedName)
-      .map(diagnostic => formatDiagnostic(diagnostic, sourceFile));
-  }
-
-  const diagnostics = [...syntactic, ...semantic];
-  return {
-    ok: true,
-    language,
-    diagnostics,
-    errorCount: diagnostics.filter(item => item.category === "error").length,
-    warningCount: diagnostics.filter(item => item.category === "warning").length,
-    checkedBy: "TypeScript compiler API",
-    executed: false
-  };
-}
-
-function formatDiagnostic(diagnostic, sourceFile) {
-  const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
-  const start = diagnostic.start ?? 0;
-  const position = sourceFile.getLineAndCharacterOfPosition(start);
-  return {
-    code: diagnostic.code,
-    category: diagnostic.category === ts.DiagnosticCategory.Error ? "error" : "warning",
-    message,
-    line: position.line + 1,
-    column: position.character + 1
-  };
-}
+const MAX_SOURCE_CHARS=100000;
+const supported=new Set(["javascript","typescript","python","html","css"]);
+const voidTags=new Set(["area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"]);
+const diag=(code,category,message,line,column=1)=>({code,category,message,line,column});
+const loc=(s,n)=>{const a=s.slice(0,Math.max(0,n)).split("\n");return {line:a.length,column:a[a.length-1].length+1};};
+function common(s){const out=[];s.split("\n").forEach((line,i)=>{if(/[ \t]+$/.test(line))out.push(diag(9001,"warning","Trailing whitespace at the end of this line.",i+1));if(/TODO|FIXME/.test(line))out.push(diag(9002,"info","This line contains a TODO/FIXME marker.",i+1));});return out;}
+function python(s){const out=[];s.split("\n").forEach((line,i)=>{const indent=line.match(/^[ \t]*/)?.[0]||"";if(indent.includes("\t"))out.push(diag(9101,"warning","Use spaces instead of tabs for Python indentation.",i+1));if(/^\s*(def|class|if|elif|else|for|while|try|except|finally|with|async def)\b/.test(line)&&!line.trim().endsWith(":"))out.push(diag(9102,"error","This Python statement appears to be missing a colon.",i+1));});return out;}
+function html(s){const out=[],stack=[];const tokens=s.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[A-Za-z][^>]*>/g)||[];let cursor=0;for(const token of tokens){const offset=s.indexOf(token,cursor);cursor=offset+token.length;if(token.startsWith("<!--")||token.startsWith("<!"))continue;const closing=/^<\//.test(token),m=token.match(/^<\/?\s*([A-Za-z][\w:-]*)/);if(!m)continue;const tag=m[1].toLowerCase(),self=/\/\s*>$/.test(token)||voidTags.has(tag);if(closing){const expected=stack.pop();if(!expected||expected.tag!==tag){const p=loc(s,offset);out.push(diag(9201,"error",expected?`Unexpected closing tag </${tag}>; expected </${expected.tag}>.`:`Closing tag </${tag}> has no matching opening tag.`,p.line,p.column));if(expected)stack.push(expected);}}else if(!self)stack.push({tag,offset});}for(const item of stack.reverse()){const p=loc(s,item.offset);out.push(diag(9202,"error",`Opening tag <${item.tag}> is not closed.`,p.line,p.column));}const ids=new Set();for(const m of s.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)){if(ids.has(m[1])){const p=loc(s,m.index||0);out.push(diag(9203,"warning",`Duplicate HTML id "${m[1]}".`,p.line,p.column));}ids.add(m[1]);}return out;}
+function css(s){const out=[],stack=[];let quote="",comment=false;for(let i=0;i<s.length;i++){const c=s[i],n=s[i+1];if(comment){if(c==="*"&&n==="/"){comment=false;i++;}continue;}if(!quote&&c==="/"&&n==="*"){comment=true;i++;continue;}if(quote){if(c==="\\"){i++;continue;}if(c===quote)quote="";continue;}if(c==="'"||c==='"'){quote=c;continue;}if(c==="{")stack.push(i);if(c==="}"){if(!stack.length){const p=loc(s,i);out.push(diag(9301,"error","Unexpected closing brace.",p.line,p.column));}else stack.pop();}}for(const n of stack){const p=loc(s,n);out.push(diag(9302,"error","This CSS block is missing a closing brace.",p.line,p.column));}if(quote){const p=loc(s,s.length);out.push(diag(9303,"error","Unclosed string in CSS.",p.line,p.column));}if(comment){const p=loc(s,s.length);out.push(diag(9304,"warning","Unclosed CSS comment.",p.line,p.column));}return out;}
+function tsChecks(s,name,ext){const kind=ext===".tsx"?ts.ScriptKind.TSX:ext===".ts"?ts.ScriptKind.TS:ext===".jsx"?ts.ScriptKind.JSX:ts.ScriptKind.JS;const sf=ts.createSourceFile(name,s,ts.ScriptTarget.Latest,true,kind);const format=d=>{const p=sf.getLineAndCharacterOfPosition(d.start??0);return diag(d.code,d.category===ts.DiagnosticCategory.Error?"error":"warning",ts.flattenDiagnosticMessageText(d.messageText,"\n"),p.line+1,p.character+1);};const syntax=sf.parseDiagnostics.map(format);if(ext!==".ts"&&ext!==".tsx")return syntax;const opts={noEmit:true,strict:true,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,moduleResolution:ts.ModuleResolutionKind.Bundler,jsx:ts.JsxEmit.ReactJSX,skipLibCheck:true};const host=ts.createCompilerHost(opts),get=host.getSourceFile.bind(host),exists=host.fileExists.bind(host),read=host.readFile.bind(host);host.getSourceFile=(f,v,e,n)=>f===name?sf:get(f,v,e,n);host.fileExists=f=>f===name||exists(f);host.readFile=f=>f===name?s:read(f);const program=ts.createProgram([name],opts,host);return [...syntax,...ts.getPreEmitDiagnostics(program).filter(d=>d.file?.fileName===name).map(format)];}
+export function analyzeSource({code,language,fileName}){if(typeof code!=="string"||!code.trim())return{ok:false,error:"Add some code before running diagnostics."};if(code.length>MAX_SOURCE_CHARS)return{ok:false,error:"Code is too large. The current limit is 100,000 characters."};if(!supported.has(language))return{ok:false,error:"Supported languages: JavaScript, TypeScript, Python, HTML and CSS."};const ext=({javascript:".js",typescript:".ts",python:".py",html:".html",css:".css"})[language];const safe=typeof fileName==="string"&&/^[\w./-]+$/.test(fileName)?fileName:`main${ext}`;const name=safe.split("/").pop()||`main${ext}`;const specific=language==="javascript"||language==="typescript"?tsChecks(code,name,ext):language==="python"?python(code):language==="html"?html(code):css(code);const diagnostics=[...specific,...common(code)];return{ok:true,language,diagnostics,errorCount:diagnostics.filter(d=>d.category==="error").length,warningCount:diagnostics.filter(d=>d.category==="warning").length,infoCount:diagnostics.filter(d=>d.category==="info").length,checkedBy:language==="javascript"||language==="typescript"?"TypeScript compiler API":"Nexus static rules",executed:false};}
+export function analyzeProject(files){if(!Array.isArray(files)||files.length<1||files.length>100)return{ok:false,error:"Send between 1 and 100 project files."};const names=new Set(),fileResults=[],diagnostics=[];let chars=0;for(const file of files){if(!file||typeof file.name!=="string"||typeof file.content!=="string"||!/^[\w./-]+$/.test(file.name))return{ok:false,error:"Each file needs a simple name and text content."};if(names.has(file.name))return{ok:false,error:`Duplicate project file: ${file.name}`};names.add(file.name);chars+=file.content.length;if(chars>500000)return{ok:false,error:"Project source exceeds the 500,000 character limit."};const ext=file.name.split(".").pop()?.toLowerCase(),language=({js:"javascript",jsx:"javascript",ts:"typescript",tsx:"typescript",py:"python",html:"html",css:"css"})[ext||""];if(!language){fileResults.push({fileName:file.name,skipped:true,diagnostics:[]});continue;}const result=analyzeSource({code:file.content,language,fileName:file.name});if(!result.ok)return result;fileResults.push({fileName:file.name,skipped:false,diagnostics:result.diagnostics});for(const d of result.diagnostics)diagnostics.push({...d,fileName:file.name});}for(const file of files.filter(f=>f.name.toLowerCase().endsWith(".html"))){for(const m of file.content.matchAll(/\b(?:src|href)\s*=\s*["']([^"'#]+)["']/gi)){const target=m[1].split(/[?#]/)[0];if(!target||/^(?:[a-z]+:|\/\/|data:)/i.test(target)||target.startsWith("/"))continue;const resolved=target.startsWith("./")?target.slice(2):target;if(!names.has(resolved)){const p=loc(file.content,m.index||0);diagnostics.push({...diag(9401,"warning",`Referenced local file "${target}" was not found in this project.`,p.line,p.column),fileName:file.name});}}}const errorCount=diagnostics.filter(d=>d.category==="error").length,warningCount=diagnostics.filter(d=>d.category==="warning").length,infoCount=diagnostics.filter(d=>d.category==="info").length;return{ok:true,executed:false,checkedFiles:fileResults.filter(f=>!f.skipped).length,skippedFiles:fileResults.filter(f=>f.skipped).length,fileResults,diagnostics,errorCount,warningCount,infoCount,summary:errorCount?"Issues need attention before you consider this project checked.":warningCount?"No errors detected by these static checks; review the warnings.":"No issues detected by the available static checks."};}
