@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Code2, FileCode2, Play, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileCode2, Play, ShieldCheck } from "lucide-react";
 
 type Language = "JavaScript" | "TypeScript" | "Python" | "HTML" | "CSS";
 type Finding = { line: number; message: string; kind: "warning" | "info" };
@@ -16,8 +16,8 @@ function inspectText(source: string): Finding[] {
   const findings: Finding[] = [];
   if (!source.trim()) return [{ line: 1, message: "The file is empty. Add some code to begin.", kind: "info" }];
   source.split("\n").forEach((line, index) => {
-    if (/\\s+$/.test(line)) findings.push({ line: index + 1, message: "Trailing whitespace at the end of this line.", kind: "warning" });
-    if (/\\b(TODO|FIXME)\\b/.test(line)) findings.push({ line: index + 1, message: "This line contains a TODO/FIXME marker.", kind: "info" });
+    if (line.endsWith(" ") || line.endsWith("\t")) findings.push({ line: index + 1, message: "Trailing whitespace at the end of this line.", kind: "warning" });
+    if (line.includes("TODO") || line.includes("FIXME")) findings.push({ line: index + 1, message: "This line contains a TODO/FIXME marker.", kind: "info" });
   });
   return findings;
 }
@@ -53,7 +53,7 @@ export default function CodeWorkspace() {
         <div className="line-numbers" aria-hidden="true">{Array.from({ length: lines }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
         <textarea aria-label="Code editor" spellCheck={false} value={source} onChange={event => setSource(event.target.value)} />
       </div>
-      <div className="editor-footer"><span>{lines} lines · {source.length} characters</span><button onClick={() => setShowChecks(true)}><Play size={14} /> Run quick checks</button></div>
+      <div className="editor-footer"><span>{lines} lines · {source.length} characters</span><button onClick={() => setShowChecks(value => !value)}><Play size={14} /> {showChecks ? "Hide checks" : "Show checks"}</button></div>
       {showChecks && <section className="diagnostics">
         <div className="diagnostics-title"><div><CheckCircle2 size={16} /> Quick checks</div><span>{findings.length} finding{findings.length === 1 ? "" : "s"}</span></div>
         {findings.length === 0 ? <div className="clean-state"><CheckCircle2 size={17} /> No basic text issues found.</div> : findings.map((finding, index) => (
