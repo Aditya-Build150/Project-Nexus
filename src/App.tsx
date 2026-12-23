@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Activity, ArrowUp, BookOpen, Code2, FolderKanban, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
 type Message = { role: "user" | "assistant"; content: string };
 
-const API_URL = import.meta.env.VITE_NEXUS_API_URL || "http://localhost:8787";
+const API_URL = import.meta.env.VITE_NEXUS_API_URL || "";
 const items = [
   { name: "Chat" as const, icon: MessageSquare, hint: "Talk through ideas" },
   { name: "Code" as const, icon: Code2, hint: "Write and check code" },
@@ -21,6 +21,21 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "unconfigured" | "offline">("checking");
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_URL}/api/health`)
+      .then(async response => {
+        if (!response.ok) throw new Error("API unavailable");
+        return response.json();
+      })
+      .then(data => {
+        if (active) setApiStatus(data.aiProvider === "not_configured" ? "unconfigured" : "ready");
+      })
+      .catch(() => { if (active) setApiStatus("offline"); });
+    return () => { active = false; };
+  }, []);
 
   async function send() {
     const value = prompt.trim();
@@ -79,7 +94,7 @@ export default function App() {
         <header>
           <button className="hamb" onClick={() => setMobile(true)}><Menu size={20} /></button>
           <div className="crumb">Workspace <span>/</span> <b>{section}</b></div>
-          <div className="model">● API connection configured by server <button aria-label="Settings"><Settings2 size={17} /></button></div>
+          <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Settings"><Settings2 size={17} /></button></div>
         </header>
         <section className="content">
           {messages.length === 0 ? (
