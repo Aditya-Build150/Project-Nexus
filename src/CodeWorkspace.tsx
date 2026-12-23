@@ -210,7 +210,7 @@ export default function CodeWorkspace() {
     <div className="code-workspace">
       <div className="code-heading">
         <div><div className="code-kicker">NEXUS CODE · EARLY PREVIEW</div><h1>Build with clarity.</h1><p>Edit a multi-file project and get feedback as you work.</p></div>
-        <div className="code-safe"><ShieldCheck size={15} /> Static analysis · code is not executed</div>
+        <div className="code-safe"><ShieldCheck size={15} /> Static checks · isolated browser preview</div>
       </div>
       <div className="project-toolbar">
         <div className="project-name"><b>My project</b><small>{files.length} files · {saved ? "Saved on this device" : "Saving…"}</small></div>
