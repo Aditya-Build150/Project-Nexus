@@ -29,7 +29,7 @@ function readProgress(): AcademyProgress {
     const level: Pace = ["Beginner", "Guided", "Challenge"].includes(value.level) ? value.level : "Guided";
     const step = Number.isInteger(value.step) ? Math.min(lessons.length - 1, Math.max(0, value.step)) : 0;
     const completed = Array.isArray(value.completed)
-      ? value.completed.filter((item: unknown) => Number.isInteger(item) && item >= 0 && item < lessons.length)
+      ? value.completed.filter((item: unknown): item is number => typeof item === "number" && Number.isInteger(item) && item >= 0 && item < lessons.length)
       : [];
     return { level, step, completed: [...new Set(completed)] };
   } catch {
