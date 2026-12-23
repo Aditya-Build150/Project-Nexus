@@ -178,7 +178,8 @@ export default function CodeWorkspace() {
         <div className="project-name"><b>My project</b><small>{files.length} files · {saved ? "Saved on this device" : "Saving…"}</small></div>
         <div className="project-actions">
           <button onClick={addFile}><Plus size={14} /> New file</button>
-          <button onClick={runProjectChecks} disabled={projectCheckState === "checking"}><ShieldCheck size={14} /> {projectCheckState === "checking" ? "Checking…" : "Run project checks"}</button>\n          <button onClick={downloadProject}><Download size={14} /> Export project</button>
+          <button onClick={runProjectChecks} disabled={projectCheckState === "checking"}><ShieldCheck size={14} /> {projectCheckState === "checking" ? "Checking…" : "Run project checks"}</button>
+          <button onClick={downloadProject}><Download size={14} /> Export project</button>
         </div>
       </div>
       <div className="editor-toolbar">
@@ -200,6 +201,13 @@ export default function CodeWorkspace() {
         {compilerResult && compilerResult.diagnostics?.length === 0 && <div className="clean-state"><CheckCircle2 size={17} /> No syntax or type errors detected by this check.</div>}
         {analysisState === "done" && !compilerResult && <div className="analysis-message">{analysisMessage || "No result returned."}</div>}
         <p className="diagnostics-note">JavaScript and TypeScript receive compiler diagnostics; Python, HTML and CSS receive rule-based static checks. Static checks do not execute code or prove a program correct.</p>
+      </section>}
+      {projectResult && <section className="diagnostics project-check-results">
+        <div className="diagnostics-title"><div><ShieldCheck size={16} /> Full project check</div><span>{projectCheckState === "done" ? `${projectResult.errorCount || 0} errors · ${projectResult.warningCount || 0} warnings` : "Check failed"}</span></div>
+        {projectResult.error && <div className="analysis-message error"><AlertCircle size={15} /> {projectResult.error}</div>}
+        {projectResult.summary && <div className={projectResult.errorCount ? "analysis-message error" : "analysis-message"}>{projectResult.summary} Checked {projectResult.checkedFiles} supported files; {projectResult.skippedFiles} other files skipped. No source code was executed.</div>}
+        {projectResult.diagnostics?.map((item, index) => <div className="finding compiler-finding" key={item.fileName + item.code + item.line + index}><AlertCircle size={15} /><b>{item.fileName}:{item.line}:{item.column}</b><span>{item.message}</span><small>{item.category}</small></div>)}
+        {projectCheckState === "done" && projectResult.diagnostics?.length === 0 && <div className="clean-state"><CheckCircle2 size={17} /> No issues detected by the available static checks.</div>}
       </section>}
     </div>
   );
