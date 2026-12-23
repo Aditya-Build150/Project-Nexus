@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Code2, Layers3, Rocket, Sparkles } from "lucide-react";
+import { Code2, Layers3, Sparkles } from "lucide-react";
 import { createProject, setActiveProject, type ProjectFile } from "./project-store";
 
 type Props = { onOpen: () => void };
@@ -22,7 +22,6 @@ export default function BuildPanel({ onOpen }: Props) {
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   function openProject(projectName: string, files: ProjectFile[]) {
     const project = createProject(projectName.trim() || "Untitled project", files);
@@ -35,7 +34,6 @@ export default function BuildPanel({ onOpen }: Props) {
     if (!description || busy) return;
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       const response = await fetch(API_URL + "/api/build", {
         method: "POST",
