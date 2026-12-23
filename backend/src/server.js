@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { analyzeSource } from "./code-analyzer.js";
 
 const PORT = Number(process.env.PORT || 8787);
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "http://localhost:5173";
@@ -123,6 +124,24 @@ export function createNexusServer() {
         aiProvider: process.env.GEMINI_API_KEY ? "gemini" : "not_configured",
         model: process.env.GEMINI_API_KEY ? GEMINI_MODEL : null
       });
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/analyze") {
+      try {
+        const body = await readJson(request);
+        const result = analyzeSource({
+          code: body.code,
+          language: body.language,
+          fileName: body.fileName
+        });
+        sendJson(response, result.ok ? 200 : 400, result);
+      } catch (error) {
+        sendJson(response, error.statusCode || 400, {
+          ok: false,
+          error: error.message || "The code could not be analyzed."
+        });
+      }
       return;
     }
 
