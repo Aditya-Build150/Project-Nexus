@@ -2,75 +2,111 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createNexusServer } from "../src/server.js";
 
-test("health endpoint reports API status", async () => {
+async function withServer(run) {
   const server = createNexusServer();
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   try {
-    const response = await fetch(`http://127.0.0.1:${address.port}/api/health`);
+    await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+}
+
+test("health endpoint reports API status", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/health");
     const body = await response.json();
     assert.equal(response.status, 200);
     assert.equal(body.ok, true);
     assert.equal(body.service, "nexus-api");
-    assert.equal(body.aiProvider, "not_configured");
-  } finally {
-    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  }
+    assert.ok(["gemini", "not_configured"].includes(body.aiProvider));
+  });
 });
 
 test("chat endpoint clearly reports missing AI provider", async () => {
-  const server = createNexusServer();
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  try {
-    const response = await fetch(`http://127.0.0.1:${address.port}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+  if (process.env.GEMINI_API_KEY) return;
+  await withServer(async base => {
+    const response = await fetch(base + "/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: [{ role: "user", content: "Hello" }] })
     });
     const body = await response.json();
     assert.equal(response.status, 503);
     assert.equal(body.error.code, "AI_PROVIDER_NOT_CONFIGURED");
-  } finally {
-    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  }
+  });
 });
 
 test("chat endpoint rejects an empty messages array", async () => {
-  const server = createNexusServer();
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  try {
-    const response = await fetch(`http://127.0.0.1:${address.port}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+  await withServer(async base => {
+    const response = await fetch(base + "/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: [] })
     });
     const body = await response.json();
     assert.equal(response.status, 400);
     assert.equal(body.error.code, "INVALID_MESSAGES");
-  } finally {
-    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  }
+  });
 });
 
 test("project check endpoint returns a static multi-file audit", async () => {
-  const server = createNexusServer();
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  try {
-    const response = await fetch(`http://127.0.0.1:${address.port}/api/test`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({files:[{name:"index.html",content:'<html><body><script src="app.js"></script></body></html>'},{name:"app.js",content:'console.log("Nexus")'}]}) });
+  await withServer(async base => {
+    const response = await fetch(base + "/api/test", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ files: [{ name: "index.html", content: '<html><body><script src="app.js"></script></body></html>' }, { name: "app.js", content: 'console.log("Nexus")' }] })
+    });
     const body = await response.json();
-    assert.equal(response.status,200); assert.equal(body.ok,true); assert.equal(body.executed,false); assert.equal(body.checkedFiles,2);
-  } finally { await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve())); }
+    assert.equal(response.status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.executed, false);
+    assert.equal(body.checkedFiles, 2);
+  });
 });
 
 test("project check endpoint rejects an empty project", async () => {
-  const server = createNexusServer();
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  try {
-    const response = await fetch(`http://127.0.0.1:${address.port}/api/test`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({files:[]})});
-    assert.equal(response.status,400); assert.equal((await response.json()).ok,false);
-  } finally { await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve())); }
+  await withServer(async base => {
+    const response = await fetch(base + "/api/test", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ files: [] })
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).ok, false);
+  });
+});
+
+test("build endpoint validates the project description before calling a provider", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/build", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: "   ", kind: "website" })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, "INVALID_BUILD_PROMPT");
+  });
+});
+
+test("build endpoint rejects unsupported project types", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/build", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: "A small app", kind: "unknown" })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, "INVALID_BUILD_KIND");
+  });
+});
+
+test("build endpoint reports missing provider configuration", async () => {
+  if (process.env.GEMINI_API_KEY) return;
+  await withServer(async base => {
+    const response = await fetch(base + "/api/build", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: "A small study planner", kind: "website" })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(body.error.code, "AI_PROVIDER_NOT_CONFIGURED");
+  });
 });

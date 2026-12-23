@@ -1,7 +1,11 @@
 import { useState } from "react";
-import { Code2, Layers3, Rocket } from "lucide-react";
+import { Code2, Layers3, Rocket, Sparkles } from "lucide-react";
 import { createProject, setActiveProject, type ProjectFile } from "./project-store";
+
 type Props = { onOpen: () => void };
+type BuildKind = "website" | "python" | "javascript";
+const API_URL = import.meta.env.VITE_NEXUS_API_URL || "";
+
 const templates: Record<string, ProjectFile[]> = {
   "Starter website": [
     { name: "index.html", language: "HTML", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>My Nexus Website</title>\n<link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n<main class=\"card\"><p class=\"eyebrow\">MY FIRST PROJECT</p><h1>Hello, world.</h1><p>Built with Nexus.</p><button id=\"action\">Click me</button><p id=\"message\"></p></main>\n<script src=\"app.js\"></script>\n</body>\n</html>\n" },
@@ -11,10 +15,78 @@ const templates: Record<string, ProjectFile[]> = {
   "Python starter": [{ name: "main.py", language: "Python", content: "def main():\n    print(\"Hello from Nexus!\")\n\nif __name__ == \"__main__\":\n    main()\n" }],
   "JavaScript starter": [{ name: "main.js", language: "JavaScript", content: "function main() {\n  console.log(\"Hello from Nexus!\");\n}\n\nmain();\n" }]
 };
+
 export default function BuildPanel({ onOpen }: Props) {
-  const [kind, setKind] = useState("Starter website"); const [name, setName] = useState("My first project");
-  function build() { const project = createProject(name.trim() || "Untitled project", templates[kind]); setActiveProject(project.id); onOpen(); }
-  return <div className="feature-page"><div className="feature-heading"><div className="code-kicker">NEXUS BUILD</div><h1>Start with a foundation.</h1><p>Choose a starter, create its files, then continue editing in Nexus Code.</p></div>
-    <div className="builder-card"><div className="builder-icon"><Layers3 size={22}/></div><label>Project name<input value={name} onChange={event => setName(event.target.value)} maxLength={48}/></label><label>Starter template<select value={kind} onChange={event => setKind(event.target.value)}><option>Starter website</option><option>Python starter</option><option>JavaScript starter</option></select></label><div className="template-summary"><Code2 size={16}/><span>{templates[kind].length} starter file{templates[kind].length === 1 ? "" : "s"} · Editable in Nexus Code</span></div><button className="primary-action" onClick={build}><Rocket size={16}/> Create project and open Code</button></div>
-    <p className="feature-footnote">This creates starter source files; it does not run, host or publish the application.</p></div>;
+  const [kind, setKind] = useState<BuildKind>("website");
+  const [name, setName] = useState("My first project");
+  const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  function openProject(projectName: string, files: ProjectFile[]) {
+    const project = createProject(projectName.trim() || "Untitled project", files);
+    setActiveProject(project.id);
+    onOpen();
+  }
+
+  async function generate() {
+    const description = prompt.trim();
+    if (!description || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(API_URL + "/api/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: description, kind })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message || "Nexus could not generate this project.");
+      if (!Array.isArray(data.files) || data.files.length === 0) throw new Error("The API returned no project files.");
+      const generated: ProjectFile[] = data.files;
+      openProject(name, generated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not connect to the Nexus API.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function buildTemplate(templateName: string) {
+    openProject(name, templates[templateName]);
+  }
+
+  return <div className="feature-page">
+    <div className="feature-heading">
+      <div className="code-kicker">NEXUS BUILD</div>
+      <h1>Turn an idea into a project.</h1>
+      <p>Describe what you want. Nexus can generate editable starter files, then you can review them in Nexus Code.</p>
+    </div>
+    <div className="builder-card">
+      <div className="builder-icon"><Sparkles size={22}/></div>
+      <label>Project name<input value={name} onChange={event => setName(event.target.value)} maxLength={48}/></label>
+      <label>Project type<select value={kind} onChange={event => setKind(event.target.value as BuildKind)}>
+        <option value="website">Website (HTML, CSS, JavaScript)</option>
+        <option value="javascript">JavaScript</option>
+        <option value="python">Python</option>
+      </select></label>
+      <label>What should Nexus build?<textarea value={prompt} onChange={event => setPrompt(event.target.value)} maxLength={4000} rows={5} placeholder="Example: Build a responsive study planner with a task list, subject filters and a weekly progress summary. Describe the features and how they should work."/></label>
+      {error && <div className="apierror"><b>Generation failed</b><p>{error}</p></div>}
+      <button className="primary-action" onClick={generate} disabled={!prompt.trim() || busy}>
+        <Sparkles size={16}/>{busy ? "Generating project…" : "Generate project with AI"}
+      </button>
+      <div className="template-summary"><Code2 size={16}/><span>AI-generated files are saved locally and opened in Nexus Code. They are not executed.</span></div>
+      <div className="builder-divider"></div>
+      <p className="template-heading">Or start from a fixed template</p>
+      <div className="template-buttons">
+        <button onClick={() => buildTemplate("Starter website")}><Layers3 size={15}/> Website</button>
+        <button onClick={() => buildTemplate("Python starter")}><Code2 size={15}/> Python</button>
+        <button onClick={() => buildTemplate("JavaScript starter")}><Code2 size={15}/> JavaScript</button>
+      </div>
+      <small className="lesson-level">AI generation requires a configured server-side provider key. Fixed templates work without AI.</small>
+    </div>
+    <p className="feature-footnote">Generated code is not automatically run, hosted or published. Review it and use Nexus Code checks before relying on it.</p>
+  </div>;
 }

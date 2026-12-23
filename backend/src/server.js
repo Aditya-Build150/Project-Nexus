@@ -7,6 +7,7 @@ const MAX_BODY_BYTES = 1_000_000;
 const MAX_MESSAGES = 30;
 const MAX_MESSAGE_CHARS = 20_000;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const BUILD_KINDS = new Set(["website", "javascript", "python"]);
 
 function sendJson(response, statusCode, payload) {
   response.writeHead(statusCode, {
@@ -49,53 +50,119 @@ function validateMessages(messages) {
   return null;
 }
 
-async function generateWithGemini(messages) {
+function providerError(message, statusCode, code) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  error.code = code;
+  return error;
+}
+
+async function callGemini(contents, generationConfig = { maxOutputTokens: 2048, temperature: 0.7 }) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    const error = new Error("AI provider is not configured. Add GEMINI_API_KEY to the backend environment.");
-    error.statusCode = 503;
-    error.code = "AI_PROVIDER_NOT_CONFIGURED";
-    throw error;
+    throw providerError("AI provider is not configured. Add GEMINI_API_KEY to the backend environment.", 503, "AI_PROVIDER_NOT_CONFIGURED");
   }
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
+  const upstream = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({ contents, generationConfig }),
+    signal: AbortSignal.timeout(45_000)
+  });
+  const data = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) {
+    throw providerError(data.error?.message || "The AI provider request failed.", upstream.status === 429 ? 429 : 502, upstream.status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_ERROR");
+  }
+  const answer = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
+  if (!answer) throw providerError("The AI provider returned no text. Try again.", 502, "EMPTY_AI_RESPONSE");
+  return answer;
+}
 
+async function generateWithGemini(messages) {
   const contents = messages.map(message => ({
     role: message.role === "assistant" ? "model" : "user",
     parts: [{ text: message.content }]
   }));
+  return callGemini(contents);
+}
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
-  const upstream = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey
-    },
-    body: JSON.stringify({
-      contents,
-      generationConfig: { maxOutputTokens: 2048, temperature: 0.7 }
-    }),
-    signal: AbortSignal.timeout(45_000)
+function languageForFile(name) {
+  const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
+  return ({ ".js": "JavaScript", ".ts": "TypeScript", ".py": "Python", ".html": "HTML", ".css": "CSS" })[ext] || null;
+}
+
+async function generateProjectWithGemini({ prompt, kind }) {
+  if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 4_000) {
+    throw providerError("Describe the project in 1–4,000 characters.", 400, "INVALID_BUILD_PROMPT");
+  }
+  if (!BUILD_KINDS.has(kind)) {
+    throw providerError("Choose website, javascript or python as the project type.", 400, "INVALID_BUILD_KIND");
+  }
+
+  const typeRules = kind === "website"
+    ? "Create a static website using index.html and optional styles.css and app.js. Use only HTML, CSS and browser JavaScript."
+    : kind === "python"
+      ? "Create a Python project with main.py and optional helper .py files. Use only Python standard-library features."
+      : "Create a JavaScript project with main.js and optional helper .js files. Use browser-compatible JavaScript without external packages.";
+  const instruction = [
+    "You are Nexus Build, a careful software project generator.",
+    "Generate a small, complete beginner-friendly project from the user's specification.",
+    typeRules,
+    "Return ONLY valid JSON in this exact shape: {\"files\":[{\"name\":\"index.html\",\"content\":\"...\"}]}",
+    "Return 1 to 8 files. File names must be simple basenames, with no folders or paths.",
+    "Keep total source under 100,000 characters. Include all files needed for the requested starter.",
+    "Do not include markdown fences, explanations outside JSON, secrets, API keys, telemetry, remote script imports, shell commands, package install scripts, or obfuscated code.",
+    "Do not claim that the project was executed or tested. Make source readable and add brief comments only where helpful.",
+    "User project request: " + prompt.trim()
+  ].join("\n");
+  const answer = await callGemini([{ role: "user", parts: [{ text: instruction }] }], {
+    maxOutputTokens: 8192,
+    temperature: 0.35,
+    responseMimeType: "application/json"
   });
 
-  const data = await upstream.json().catch(() => ({}));
-  if (!upstream.ok) {
-    const error = new Error(data.error?.message || "The AI provider request failed.");
-    error.statusCode = upstream.status === 429 ? 429 : 502;
-    error.code = upstream.status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_ERROR";
-    throw error;
+  let parsed;
+  try {
+    parsed = JSON.parse(answer);
+  } catch {
+    throw providerError("The AI returned an invalid project format. Try a more specific description.", 502, "INVALID_BUILD_RESPONSE");
+  }
+  if (!parsed || !Array.isArray(parsed.files) || parsed.files.length < 1 || parsed.files.length > 8) {
+    throw providerError("The AI response must contain between 1 and 8 files.", 502, "INVALID_BUILD_FILES");
   }
 
-  const answer = data.candidates?.[0]?.content?.parts
-    ?.map(part => part.text || "")
-    .join("")
-    .trim();
-  if (!answer) {
-    const error = new Error("The AI provider returned no text. Try again.");
-    error.statusCode = 502;
-    error.code = "EMPTY_AI_RESPONSE";
-    throw error;
+  const seen = new Set();
+  let totalChars = 0;
+  const files = [];
+  for (const file of parsed.files) {
+    if (!file || typeof file.name !== "string" || typeof file.content !== "string" ||
+        !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,79}$/.test(file.name) || file.name.includes("..")) {
+      throw providerError("The AI returned a file with an invalid name or content.", 502, "INVALID_BUILD_FILE");
+    }
+    const language = languageForFile(file.name);
+    if (!language || seen.has(file.name)) {
+      throw providerError("The AI returned an unsupported or duplicate file.", 502, "INVALID_BUILD_FILE");
+    }
+    if ((kind === "website" && !["HTML", "CSS", "JavaScript"].includes(language)) ||
+        (kind === "python" && language !== "Python") ||
+        (kind === "javascript" && language !== "JavaScript")) {
+      throw providerError("The AI returned a file type that does not match this project.", 502, "BUILD_FILE_TYPE_MISMATCH");
+    }
+    seen.add(file.name);
+    totalChars += file.content.length;
+    if (totalChars > 100_000) throw providerError("The generated project is too large.", 502, "BUILD_PROJECT_TOO_LARGE");
+    files.push({ name: file.name, language, content: file.content });
   }
-  return answer;
+  if (kind === "website" && !files.some(file => file.name === "index.html")) {
+    throw providerError("The generated website is missing index.html.", 502, "BUILD_ENTRY_FILE_MISSING");
+  }
+  if (kind === "python" && !files.some(file => file.name === "main.py")) {
+    throw providerError("The generated Python project is missing main.py.", 502, "BUILD_ENTRY_FILE_MISSING");
+  }
+  if (kind === "javascript" && !files.some(file => file.name === "main.js")) {
+    throw providerError("The generated JavaScript project is missing main.js.", 502, "BUILD_ENTRY_FILE_MISSING");
+  }
+  return files;
 }
 
 export function createNexusServer() {
@@ -120,7 +187,7 @@ export function createNexusServer() {
       sendJson(response, 200, {
         ok: true,
         service: "nexus-api",
-        version: "0.2.0",
+        version: "0.3.0",
         aiProvider: process.env.GEMINI_API_KEY ? "gemini" : "not_configured",
         model: process.env.GEMINI_API_KEY ? GEMINI_MODEL : null
       });
@@ -130,17 +197,10 @@ export function createNexusServer() {
     if (request.method === "POST" && url.pathname === "/api/analyze") {
       try {
         const body = await readJson(request);
-        const result = analyzeSource({
-          code: body.code,
-          language: body.language,
-          fileName: body.fileName
-        });
+        const result = analyzeSource({ code: body.code, language: body.language, fileName: body.fileName });
         sendJson(response, result.ok ? 200 : 400, result);
       } catch (error) {
-        sendJson(response, error.statusCode || 400, {
-          ok: false,
-          error: error.message || "The code could not be analyzed."
-        });
+        sendJson(response, error.statusCode || 400, { ok: false, error: error.message || "The code could not be analyzed." });
       }
       return;
     }
@@ -156,38 +216,42 @@ export function createNexusServer() {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/build") {
+      try {
+        const body = await readJson(request);
+        const files = await generateProjectWithGemini({ prompt: body.prompt, kind: body.kind });
+        sendJson(response, 200, { ok: true, files, provider: "gemini", model: GEMINI_MODEL, executed: false });
+      } catch (error) {
+        sendJson(response, error.statusCode || 500, {
+          error: { code: error.code || "BUILD_FAILED", message: error.message || "The project could not be generated." }
+        });
+      }
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/chat") {
       try {
         const body = await readJson(request);
         const validationError = validateMessages(body.messages);
         if (validationError) {
-          sendJson(response, 400, {
-            error: { code: "INVALID_MESSAGES", message: validationError }
-          });
+          sendJson(response, 400, { error: { code: "INVALID_MESSAGES", message: validationError } });
           return;
         }
         const reply = await generateWithGemini(body.messages);
         sendJson(response, 200, { reply, provider: "gemini", model: GEMINI_MODEL });
       } catch (error) {
         sendJson(response, error.statusCode || 500, {
-          error: {
-            code: error.code || "INVALID_REQUEST",
-            message: error.message || "The request could not be processed."
-          }
+          error: { code: error.code || "INVALID_REQUEST", message: error.message || "The request could not be processed." }
         });
       }
       return;
     }
 
-    sendJson(response, 404, {
-      error: { code: "NOT_FOUND", message: "API route not found." }
-    });
+    sendJson(response, 404, { error: { code: "NOT_FOUND", message: "API route not found." } });
   });
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const server = createNexusServer();
-  server.listen(PORT, "0.0.0.0", () => {
-    console.log(`Nexus API listening on port ${PORT}`);
-  });
+  server.listen(PORT, "0.0.0.0", () => console.log(`Nexus API listening on port ${PORT}`));
 }
