@@ -62,19 +62,19 @@ export default function CodeWorkspace() {
       files.find(file => file.language === "HTML");
     if (!htmlFile) return "";
     const styles = files.filter(file => file.language === "CSS")
-      .map(file => file.content.replace(/<\\/style/gi, "\\\\3C /style"))
-      .join("\\n");
+      .map(file => file.content.replace(/</g, "\\3C "))
+      .join("\n");
     const scripts = files.filter(file => file.language === "JavaScript")
-      .map(file => file.content.replace(/<\\/script/gi, "<\\\\/script"))
-      .join("\\n;\\n");
+      .map(file => file.content.replace(/<\/script/gi, "<\\/script"))
+      .join("\n;\n");
     const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; font-src data:; media-src data:; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
     const additions = policy + (styles ? "<style>" + styles + "</style>" : "") +
       (scripts ? "<script>" + scripts + "</script>" : "");
     let documentHtml = htmlFile.content;
-    if (/<head(?:\\s[^>]*)?>/i.test(documentHtml)) {
-      documentHtml = documentHtml.replace(/<head(?:\\s[^>]*)?>/i, match => match + additions);
-    } else if (/<html(?:\\s[^>]*)?>/i.test(documentHtml)) {
-      documentHtml = documentHtml.replace(/<html(?:\\s[^>]*)?>/i, match => match + "<head>" + additions + "</head>");
+    if (/<head(?:\s[^>]*)?>/i.test(documentHtml)) {
+      documentHtml = documentHtml.replace(/<head(?:\s[^>]*)?>/i, match => match + additions);
+    } else if (/<html(?:\s[^>]*)?>/i.test(documentHtml)) {
+      documentHtml = documentHtml.replace(/<html(?:\s[^>]*)?>/i, match => match + "<head>" + additions + "</head>");
     } else {
       documentHtml = "<!doctype html><html><head>" + additions + "</head><body>" + documentHtml + "</body></html>";
     }
