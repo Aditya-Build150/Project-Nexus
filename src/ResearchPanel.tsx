@@ -1,12 +1,11 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowUpRight, BookOpen, LoaderCircle, Microscope, Search, Sparkles } from "lucide-react";
 import MarkdownMessage from "./MarkdownMessage";
 
 type Article = { title: string; url: string; source?: string | null; publishedAt?: string | null; language?: string | null };
-type Props = { };
 const API_URL = import.meta.env.VITE_NEXUS_API_URL || "";
 
-export default function ResearchPanel(_: Props) {
+export default function ResearchPanel() {
   const [query, setQuery] = useState("");
   const [articles, setArticles] = useState<Article[]>([]);
   const [searchedFor, setSearchedFor] = useState("");
@@ -16,7 +15,7 @@ export default function ResearchPanel(_: Props) {
   const [error, setError] = useState("");
   const [summaryError, setSummaryError] = useState("");
 
-  async function searchSources(event: React.FormEvent<HTMLFormElement>) {
+  async function searchSources(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = query.trim();
     if (!value || busy) return;
