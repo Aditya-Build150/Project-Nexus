@@ -7,12 +7,15 @@ Project Nexus is an early-stage AI workspace being built as a web app first, wit
 ## Current status
 
 The repository currently contains:
-- A React + TypeScript + Vite frontend.
-- A Node.js backend with `/api/health` and `/api/chat` routes.
-- A Gemini provider adapter that reads its key only from the backend environment.
+- A React + TypeScript + Vite frontend and Node.js API backend.
+- Gemini-powered chat, image understanding, AI project generation, and a lesson-aware Academy tutor.
+- Code diagnostics and a restricted browser-side HTML/JavaScript runner. User code is not executed on the API server.
+- Projects saved in browser storage, with validated JSON import/export.
+- A Research workspace that searches recent GDELT news records and can draft a source-constrained brief.
+- Open-Meteo weather retrieval, an installable PWA manifest, and an offline app-shell service worker.
 - Automated backend tests and a frontend production build in GitHub Actions.
 
-The chat UI calls the backend. Real AI replies require a running backend and a valid provider key; the app does not generate fake demo replies.
+AI features require a valid server-side provider key and remain subject to provider quotas. The browser runner is not a server-side sandbox, supports browser HTML/JavaScript rather than Python, and should not be treated as a guarantee against every hostile program. Research currently searches up to eight recent news records from the previous 24 hours; it is not a full web crawler or academic-paper database. Projects remain local unless manually exported and imported.
 
 ## Run locally
 
