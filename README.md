@@ -55,7 +55,7 @@ For a separately hosted frontend and backend, set the frontend build variable `V
 3. **Execution and code assistance — partial:** HTML/JavaScript can run in a restricted browser iframe with console output; AI explain/fix suggestions are available. This is not a server-side sandbox, does not support Python execution, and does not yet provide automated runtime assertions or one-click fix/retest.
 4. **Nexus Academy — partial:** guided lessons, saved progress, and a lesson-aware AI tutor are available. A larger interactive course catalogue and assessment system remain future work.
 5. **Build and Projects — partial:** AI starter generation, browser preview, local save/reopen, and validated JSON import/export are available. Automatic accounts and cloud sync are not implemented.
-6. **Research and desktop — partial:** recent GDELT source search, source-constrained AI briefs, and an installable PWA shell are available. Academic search, general full-web research, autonomous agents, and native desktop packaging remain future work.
+6. **Research and desktop — partial:** recent GDELT source search with a Google News RSS fallback, source-constrained AI briefs, and an installable PWA shell are available. Academic search, general full-web research, autonomous agents, and native desktop packaging remain future work.
 
 ## Known product boundaries
 
