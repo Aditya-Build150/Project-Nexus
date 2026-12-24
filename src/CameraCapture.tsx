@@ -206,7 +206,7 @@ export default function CameraCapture({ onCapture, onClose }: Props) {
         const width = palmWidth(points);
         const pinchDistance = Math.hypot(points[4].x - points[8].x, points[4].y - points[8].y);
         const midpoint = { x: (points[4].x + points[8].x) / 2, y: (points[4].y + points[8].y) / 2 };
-        const pinching = width > 0 && pinchDistance < width * 0.42;
+        const pinching = width > 0 && (pinchRef.current ? pinchDistance < width * 1.3 : pinchDistance < width * 0.42);
 
         if (pinching) {
           palmSinceRef.current = null;
@@ -234,7 +234,6 @@ export default function CameraCapture({ onCapture, onClose }: Props) {
             const nextZoom = clamp(1 + (spread - 0.28) * 2.35, 1, 3);
             zoomRef.current = nextZoom;
             setZoom(nextZoom);
-            gesture.x = midpoint.x;
             setHint(`Pinch controls · Brightness ${Math.round(nextBrightnessPercent(brightnessRef.current))}% · Zoom ${zoomRef.current.toFixed(1)}×`);
           }
           return;
