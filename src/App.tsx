@@ -35,6 +35,10 @@ export default function App() {
   const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "unconfigured" | "offline">("checking");
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [accessState, setAccessState] = useState<"checking" | "locked" | "ready" | "setup">("checking");
+  const [accessPassword, setAccessPassword] = useState("");
+  const [accessError, setAccessError] = useState("");
+  const [accessBusy, setAccessBusy] = useState(false);
 
   useEffect(() => {
     const installed = window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
@@ -65,7 +69,36 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_URL}/api/health`)
+    fetch(API_URL + "/api/access/status", { credentials: "same-origin", cache: "no-store" })
+      .then(async response => { if (!response.ok) throw new Error("Access status unavailable"); return response.json(); })
+      .then(data => { if (active) setAccessState(!data.configured ? "setup" : data.authenticated ? "ready" : "locked"); })
+      .catch(() => { if (active) setAccessState("setup"); });
+    return () => { active = false; };
+  }, []);
+
+  async function unlockNexus(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessPassword || accessBusy) return;
+    setAccessBusy(true);
+    setAccessError("");
+    try {
+      const response = await fetch(API_URL + "/api/access/login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        credentials: "same-origin", body: JSON.stringify({ password: accessPassword })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || "Password verification failed.");
+      setAccessPassword("");
+      setAccessState("ready");
+    } catch (error) {
+      setAccessError(error instanceof Error ? error.message : "Could not verify the password.");
+    } finally { setAccessBusy(false); }
+  }
+
+  useEffect(() => {
+    if (accessState !== "ready") return;
+    let active = true;
+    fetch(API_URL + "/api/health", { credentials: "same-origin" })
       .then(async response => {
         if (!response.ok) throw new Error("API unavailable");
         return response.json();
@@ -75,7 +108,7 @@ export default function App() {
       })
       .catch(() => { if (active) setApiStatus("offline"); });
     return () => { active = false; };
-  }, []);
+  }, [accessState]);
 
   async function send(retryExisting = false) {
     const value = prompt.trim();
@@ -170,6 +203,28 @@ export default function App() {
     setMessages([]);
     setError("");
     setMobile(false);
+  }
+
+
+  if (accessState !== "ready") {
+    return (
+      <div className="nexus-lock-screen">
+        <form className="nexus-lock-card" onSubmit={unlockNexus}>
+          <div className="nexus-lock-mark"><Sparkles size={23} /></div>
+          <div className="nexus-lock-kicker">PRIVATE WORKSPACE</div>
+          <h1>Project Nexus</h1>
+          <p>{accessState === "checking" ? "Checking secure access…" : accessState === "setup" ? "Password protection must be configured by the owner before this prototype can be opened." : "Enter the access password to open this workspace."}</p>
+          {accessState === "locked" && <>
+            <label htmlFor="nexus-access-password">Access password</label>
+            <input id="nexus-access-password" type="password" value={accessPassword} onChange={event => setAccessPassword(event.target.value)} autoComplete="current-password" maxLength={256} placeholder="Enter password" />
+            <button type="submit" disabled={!accessPassword || accessBusy}>{accessBusy ? "Verifying…" : "Unlock Nexus"}</button>
+          </>}
+          {accessError && <div className="nexus-lock-error" role="alert">{accessError}</div>}
+          {accessState === "setup" && <div className="nexus-lock-error">Add NEXUS_ACCESS_PASSWORD and NEXUS_SESSION_SECRET to the Vercel project environment, then deploy again.</div>}
+          <small>Access is verified by the Nexus server. Your password is not stored in browser code.</small>
+        </form>
+      </div>
+    );
   }
 
   return (
