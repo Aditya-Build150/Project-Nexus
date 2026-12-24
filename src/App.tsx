@@ -3,6 +3,7 @@ import CodeWorkspace from "./CodeWorkspace";
 import ProjectsPanel from "./ProjectsPanel";
 import BuildPanel from "./BuildPanel";
 import AcademyPanel from "./AcademyPanel";
+import MarkdownMessage from "./MarkdownMessage";
 import { Activity, ArrowUp, BookOpen, Code2, FolderKanban, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
@@ -125,7 +126,7 @@ export default function App() {
               <h2><Sparkles size={18} /> Nexus conversation</h2>
               {messages.map((message, index) => (
                 <article className={message.role === "user" ? "user" : "nexus"} key={index}>
-                  <b>{message.role === "user" ? "You" : "Nexus"}</b><p>{message.content}</p>
+                  <b>{message.role === "user" ? "You" : "Nexus"}</b><div className="message-body">{message.role === "assistant" ? <MarkdownMessage content={message.content} /> : <p className="plain-message">{message.content}</p>}</div>
                 </article>
               ))}
               {busy && <article className="nexus"><b>Nexus</b><p>Thinking…</p></article>}
@@ -138,7 +139,7 @@ export default function App() {
             <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder="Ask Nexus anything or describe what you want to build..." />
             <div><span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : "Backend API"}</span><button disabled={!prompt.trim() || busy} onClick={() => { void send(); }}><ArrowUp size={18} /></button></div>
           </div>}
-          {section === "Chat" && <p className="disclaimer">Prototype · AI replies require a server-side provider key.</p> }
+          {section === "Chat" && <p className="disclaimer">Use Shift + Enter for a new line · Markdown supported</p> }
         </div>
       </main>
     </div>
