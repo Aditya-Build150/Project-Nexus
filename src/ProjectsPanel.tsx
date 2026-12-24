@@ -6,6 +6,7 @@ export default function ProjectsPanel({ onOpen, onCreate }: Props) {
   const [projects, setProjects] = useState<NexusProject[]>(loadProjects);
   const [notice, setNotice] = useState("");
   useEffect(() => { const refresh = () => setProjects(loadProjects()); window.addEventListener("nexus-projects-updated", refresh); return () => window.removeEventListener("nexus-projects-updated", refresh); }, []);
+  function open(project: NexusProject) { setActiveProject(project.id); onOpen(); }
   function exportProject(project: NexusProject) {
     const blob = new Blob([JSON.stringify({ format: "project-nexus-project", version: 1, name: project.name, files: project.files }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -36,8 +37,9 @@ export default function ProjectsPanel({ onOpen, onCreate }: Props) {
       });
       const imported = createProject(typeof value.name === "string" ? value.name.slice(0, 48) : "Imported project", files);
       setProjects(loadProjects());
-      setNotice("Project imported. Open it in Nexus Code to continue.");
+      setNotice("Project imported. Opening it in Nexus Code.");
       setActiveProject(imported.id);
+      onOpen();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not import this project file.");
     }
