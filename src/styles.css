@@ -80,3 +80,19 @@
 .markdown-message .md-code-block{margin:10px 0 14px;padding:13px 15px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#080f1a;color:#c5e9ed;font:11px/1.65 'DM Mono';white-space:pre}
 .markdown-message .md-code-block code{font:inherit}
 @media(max-width:760px){.conversation article{max-width:96%}.markdown-message{font-size:12.5px}}
+
+
+/* Nexus multimodal image input */
+.composer-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 2px 0}
+.composer-buttons{display:flex;align-items:center;gap:7px}
+.composer-buttons>button{width:32px;height:32px;border:0;border-radius:8px;background:#72e7ef;color:#07131b;display:grid;place-items:center}
+.composer-buttons>button:disabled{opacity:.35;cursor:not-allowed}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.attach-button{display:flex;align-items:center;gap:5px;padding:7px 9px;border:1px solid #65e8f533;border-radius:7px;background:#142738;color:#aeeef2;font-size:10px;cursor:pointer}
+.attach-button:hover{border-color:#65e8f588;background:#183448}
+.image-attachment{display:flex;align-items:center;gap:9px;margin:0 0 9px;padding:7px;border:1px solid var(--line);border-radius:8px;background:#0b1523;color:#9db0c5;font-size:10px}
+.image-attachment img{width:42px;height:42px;object-fit:cover;border-radius:5px}
+.image-attachment span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.image-attachment button{display:grid;place-items:center;width:27px;height:27px;border:1px solid var(--line);border-radius:6px;background:#172538;color:#aebed0}
+.chat-image{display:block;max-width:min(100%,360px);max-height:280px;object-fit:contain;margin:10px 0 2px;border:1px solid var(--line);border-radius:8px}
+@media(max-width:480px){.attach-button{padding:7px}.attach-button span{display:none}.composer-actions{align-items:flex-end}.composer-buttons{gap:5px}}
