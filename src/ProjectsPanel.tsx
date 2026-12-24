@@ -51,7 +51,7 @@ export default function ProjectsPanel({ onOpen, onCreate }: Props) {
       if (!value || value.version !== 1) throw new Error("This is not a supported Nexus project export or backup.");
       if (value.format === "project-nexus-backup") {
         if (!Array.isArray(value.projects) || value.projects.length < 1 || value.projects.length > 100) throw new Error("A backup must contain between 1 and 100 projects.");
-        const prepared = value.projects.map((project: unknown) => {
+        const prepared: { name: string; files: ProjectFile[] }[] = value.projects.map((project: unknown) => {
           if (!project || typeof project !== "object") throw new Error("The backup contains an invalid project.");
           const entry = project as Record<string, unknown>;
           return { name: typeof entry.name === "string" ? entry.name.slice(0, 48) : "Imported project", files: validateProjectFiles(entry.files) };
