@@ -173,3 +173,21 @@
 .academy-tutor input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid rgba(145,180,205,.25); border-radius: 8px; background: rgba(0,0,0,.2); color: inherit; }
 .academy-tutor form button { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 8px; }
 @media (max-width: 560px) { .academy-tutor form { flex-direction: column; } .academy-tutor form button { justify-content: center; } }
+
+
+.project-import-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid rgba(145,180,205,.24);
+  border-radius: 8px;
+  cursor: pointer;
+  color: inherit;
+  font-size: 12px;
+}
+.feature-toolbar > div { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 560px) {
+  .feature-toolbar { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .feature-toolbar > div { width: 100%; flex-wrap: wrap; }
+}
