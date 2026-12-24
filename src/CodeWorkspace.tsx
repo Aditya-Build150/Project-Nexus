@@ -224,8 +224,8 @@ export default function CodeWorkspace() {
       if (!response.ok || typeof data.reply !== "string" || !data.reply.trim()) throw new Error(data.error?.message || "The code assistant could not respond.");
       setAiHelp(data.reply);
       if (mode === "fix") {
-        const match = data.reply.match(/```(?:javascript|js|typescript|ts|python|html|css)?\\s*\\n([\\s\\S]*?)```/i);
-        if (match?.[1]?.trim()) setSuggestedCode(match[1].replace(/\\n$/, ""));
+        const match = data.reply.match(/```(?:javascript|js|typescript|ts|python|html|css)?\s*\n([\s\S]*?)```/i);
+        if (match?.[1]?.trim()) setSuggestedCode(match[1].replace(/\n$/, ""));
       }
     } catch (error) {
       setAiHelpError(error instanceof Error ? error.message : "Could not reach the code assistant.");
