@@ -119,3 +119,5 @@
 .camera-shutter:disabled{opacity:.4}
 .camera-privacy{margin:0;padding:0 17px 16px;color:#71869d;font-size:10px;line-height:1.5;text-align:center}
 @media(max-width:520px){.camera-backdrop{padding:8px}.camera-dialog{border-radius:12px}.camera-view{aspect-ratio:4/5;max-height:58vh}.camera-controls{padding:13px 9px 9px;gap:6px}.camera-secondary{font-size:9px;padding:0 7px;gap:4px}.camera-shutter{width:48px;height:48px}.camera-privacy{font-size:9px}}
+
+.camera-gesture-readout{min-width:118px;text-align:center;color:#91a9bf;font-size:10px;line-height:1.4}
