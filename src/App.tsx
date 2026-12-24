@@ -94,8 +94,8 @@ export default function App() {
       setError("Choose a JPEG, PNG, or WebP image.");
       return;
     }
-    if (file.size > 4 * 1024 * 1024) {
-      setError("Images must be 4 MB or smaller.");
+    if (file.size > 3 * 1024 * 1024) {
+      setError("Images must be 3 MB or smaller.");
       return;
     }
     const reader = new FileReader();
