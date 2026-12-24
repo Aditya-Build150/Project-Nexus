@@ -266,6 +266,40 @@ async function getNews(query) {
   }
 }
 
+async function getAcademicPapers(query) {
+  const cleanQuery = cleanSearchText(query, 100);
+  if (!cleanQuery) throw providerError("Enter a topic to search academic papers.", 400, "ACADEMIC_QUERY_REQUIRED");
+  const apiUrl = new URL("https://export.arxiv.org/api/query");
+  apiUrl.search = new URLSearchParams({
+    search_query: "all:" + cleanQuery,
+    start: "0",
+    max_results: "8",
+    sortBy: "relevance",
+    sortOrder: "descending"
+  });
+  const response = await fetch(apiUrl, {
+    headers: { "Accept": "application/atom+xml, application/xml" },
+    signal: AbortSignal.timeout(10_000)
+  });
+  if (!response.ok) throw providerError("The academic paper source is temporarily unavailable.", 502, "ACADEMIC_SOURCE_UNAVAILABLE");
+  const xml = await response.text();
+  const readTag = (entry, tag) => decodeXml(entry.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"))?.[1] || "");
+  const papers = [...xml.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)].slice(0, 8).map(match => {
+    const entry = match[1];
+    const authors = [...entry.matchAll(/<author\b[^>]*>[\s\S]*?<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/gi)]
+      .map(author => decodeXml(author[1])).slice(0, 5);
+    return {
+      title: readTag(entry, "title").replace(/\s+/g, " ").slice(0, 300),
+      url: readTag(entry, "id"),
+      source: "arXiv",
+      publishedAt: readTag(entry, "published"),
+      abstract: readTag(entry, "summary").replace(/\s+/g, " ").slice(0, 1800),
+      authors
+    };
+  }).filter(paper => paper.title && /^https:\/\/arxiv\.org\//i.test(paper.url));
+  return { query: cleanQuery, retrievedAt: new Date().toISOString(), articles: papers, source: "arXiv API" };
+}
+
 function detectLiveRequest(messages) {
   const latest = [...messages].reverse().find(message => message.role === "user")?.content || "";
   if (/\b(weather|temperature|forecast|rainfall|humidity)\b/i.test(latest)) {
@@ -516,6 +550,16 @@ export function createNexusServer() {
         sendJson(response, 200, { ok: true, ...news });
       } catch (error) {
         sendJson(response, error.statusCode || 502, { ok: false, error: { code: error.code || "NEWS_UNAVAILABLE", message: error.message || "News data is unavailable." } });
+      }
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/academic") {
+      try {
+        const papers = await getAcademicPapers(url.searchParams.get("q") || "");
+        sendJson(response, 200, { ok: true, ...papers });
+      } catch (error) {
+        sendJson(response, error.statusCode || 502, { ok: false, error: { code: error.code || "ACADEMIC_UNAVAILABLE", message: error.message || "Academic search is unavailable." } });
       }
       return;
     }
