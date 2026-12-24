@@ -129,7 +129,7 @@ export default function App() {
                 </article>
               ))}
               {busy && <article className="nexus"><b>Nexus</b><p>Thinking…</p></article>}
-              {error && <div className="apierror"><b>Connection issue</b><p>{error}</p><button type="button" onClick={() => send(true)} disabled={busy}>Retry message</button></div>}
+              {error && <div className="apierror"><b>Connection issue</b><p>{error}</p><button type="button" onClick={() => { void send(true); }} disabled={busy}>Retry message</button></div>}
             </div>
           )}
         </section>
