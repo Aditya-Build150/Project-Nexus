@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getActiveProjectId, loadProjects, saveProject } from "./project-store";
 import { AlertCircle, CheckCircle2, Download, Eye, FileCode2, Plus, RefreshCw, Save, ShieldCheck, Trash2 } from "lucide-react";
 
@@ -57,10 +57,33 @@ export default function CodeWorkspace() {
   const lines = source.split("\n").length;
   const [showPreview, setShowPreview] = useState(false);
   const [previewVersion, setPreviewVersion] = useState(0);
+  const [runtimeToken, setRuntimeToken] = useState(() => crypto.randomUUID());
+  const [runtimeOutput, setRuntimeOutput] = useState<string[]>([]);
+  const [runtimeState, setRuntimeState] = useState<"idle" | "running" | "complete">("idle");
+  const previewFrame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    function receiveRuntimeMessage(event: MessageEvent) {
+      if (event.source !== previewFrame.current?.contentWindow || !event.data || event.data.token !== runtimeToken) return;
+      if (event.data.type === "nexus-console") setRuntimeOutput(current => [...current, String(event.data.message).slice(0, 1200)].slice(-100));
+      if (event.data.type === "nexus-finished") setRuntimeState("complete");
+    }
+    window.addEventListener("message", receiveRuntimeMessage);
+    return () => window.removeEventListener("message", receiveRuntimeMessage);
+  }, [runtimeToken]);
+
+  function runInSandbox() {
+    if (!files.some(file => file.language === "HTML" || file.language === "JavaScript")) return;
+    setRuntimeOutput([]);
+    setRuntimeState("running");
+    setRuntimeToken(crypto.randomUUID());
+    setShowPreview(true);
+    setPreviewVersion(value => value + 1);
+  }
   const previewDocument = useMemo(() => {
     const htmlFile = files.find(file => file.name.toLowerCase() === "index.html") ||
       files.find(file => file.language === "HTML");
-    if (!htmlFile) return "";
+    if (!htmlFile && !files.some(file => file.language === "JavaScript")) return "";
     const styles = files.filter(file => file.language === "CSS")
       .map(file => file.content.replace(new RegExp("<", "g"), "\\3C "))
       .join("\n");
@@ -68,8 +91,17 @@ export default function CodeWorkspace() {
       .map(file => file.content.replace(new RegExp("</script", "gi"), "<" + "\\" + "/script"))
       .join("\n;\n");
     const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; font-src data:; media-src data:; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
-    const additions = policy + (styles ? "<style>" + styles + "</style>" : "");
-    let documentHtml = htmlFile.content;
+    const bridge = `<script>(() => {
+      const token = ${JSON.stringify(runtimeToken)};
+      const send = (type, message) => parent.postMessage({ token, type, message }, "*");
+      console.log = (...args) => send("nexus-console", args.map(value => { try { return typeof value === "string" ? value : JSON.stringify(value); } catch { return String(value); } }).join(" "));
+      console.error = (...args) => send("nexus-console", "ERROR: " + args.map(String).join(" "));
+      addEventListener("error", event => send("nexus-console", "Runtime error: " + event.message));
+      addEventListener("unhandledrejection", event => send("nexus-console", "Unhandled rejection: " + String(event.reason)));
+      addEventListener("load", () => setTimeout(() => send("nexus-finished", "done"), 0));
+    })();</script>`;
+    const additions = policy + (styles ? "<style>" + styles + "</style>" : "") + bridge;
+    let documentHtml = htmlFile?.content || '<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>Nexus JavaScript runner</title></head><body><main><h1>Nexus runtime</h1><pre id="nexus-output"></pre></main></body></html>';
     if (/<head(?:\s[^>]*)?>/i.test(documentHtml)) {
       documentHtml = documentHtml.replace(/<head(?:\s[^>]*)?>/i, match => match + additions);
     } else if (/<html(?:\s[^>]*)?>/i.test(documentHtml)) {
@@ -216,15 +248,17 @@ export default function CodeWorkspace() {
         <div className="project-name"><b>My project</b><small>{files.length} files · {saved ? "Saved on this device" : "Saving…"}</small></div>
         <div className="project-actions">
           <button onClick={addFile}><Plus size={14} /> New file</button>
-          <button onClick={() => setShowPreview(value => !value)} disabled={!files.some(file => file.language === "HTML")}><Eye size={14} /> {showPreview ? "Hide preview" : "Preview"}</button>
+          <button onClick={runInSandbox} disabled={!files.some(file => file.language === "HTML" || file.language === "JavaScript")}><Eye size={14} /> Run in sandbox</button>
+          <button onClick={() => setShowPreview(value => !value)} disabled={!previewDocument}><Eye size={14} /> {showPreview ? "Hide preview" : "Preview"}</button>
           <button onClick={runProjectChecks} disabled={projectCheckState === "checking"}><ShieldCheck size={14} /> {projectCheckState === "checking" ? "Checking…" : "Run project checks"}</button>
           <button onClick={downloadProject}><Download size={14} /> Export project</button>
         </div>
       </div>
       {showPreview && <section className="preview-panel">
         <div className="preview-heading"><div><Eye size={15} /> Browser preview <small>Isolated iframe · network access blocked</small></div><button onClick={() => setPreviewVersion(value => value + 1)}><RefreshCw size={13} /> Refresh</button></div>
-        {previewDocument ? <iframe key={previewVersion} title="Nexus project preview" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={previewDocument} /> : <p className="preview-empty">Add an HTML file to preview this project.</p>}
-        <p className="preview-note">Preview runs only inside a restricted browser frame. It cannot access the Nexus app's origin or make network requests. This is not a security guarantee for hostile code; do not preview code you do not trust.</p>
+        {previewDocument ? <iframe ref={previewFrame} key={previewVersion} title="Nexus isolated project runtime" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={previewDocument} /> : <p className="preview-empty">Add an HTML or JavaScript file to run this project.</p>}
+        <div className="runtime-output"><div><b>Runtime output</b><small>{runtimeState === "running" ? "Running in isolated browser frame…" : runtimeState === "complete" ? "Run completed" : "Not run yet"}</small></div>{runtimeOutput.length ? runtimeOutput.map((line,index)=><pre key={index}>{line}</pre>) : <p>Console messages and runtime errors will appear here. Python execution is not enabled in this browser runner.</p>}</div>
+        <p className="preview-note">JavaScript and HTML execute in a sandboxed iframe with an opaque origin and restrictive Content Security Policy. Network requests are blocked. This is a browser-side safety boundary, not a guarantee against every browser vulnerability. Python execution is not yet available.</p>
       </section>}
       <div className="editor-toolbar">
         <div className="file-tabs">
