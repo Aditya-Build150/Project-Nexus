@@ -494,7 +494,7 @@ export function createNexusServer() {
         model: process.env.GEMINI_API_KEY ? GEMINI_MODEL : null,
         product: "Project Nexus",
         creator: "Aditya Anmol",
-        capabilities: { chat: true, codeDiagnostics: true, projectBuild: true, liveResearch: true, liveNews: true, liveWeather: true, imageUnderstanding: true, imageGeneration: false, isolatedExecution: false, browserSandbox: true, pwaInstallable: true, desktopApp: false }
+        capabilities: { chat: true, codeDiagnostics: true, projectBuild: true, liveResearch: true, liveNews: true, academicResearch: true, liveWeather: true, imageUnderstanding: true, imageGeneration: false, isolatedExecution: false, browserSandbox: true, pwaInstallable: true, desktopApp: false }
       });
       return;
     }
