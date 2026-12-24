@@ -181,8 +181,10 @@ test("health endpoint exposes accurate Project Nexus identity and capability fla
     assert.equal(response.status, 200);
     assert.equal(body.product, "Project Nexus");
     assert.equal(body.creator, "Aditya Anmol");
-    assert.equal(body.capabilities.liveResearch, false);
+    assert.equal(body.capabilities.liveResearch, true);
     assert.equal(body.capabilities.isolatedExecution, false);
+    assert.equal(body.capabilities.browserSandbox, true);
+    assert.equal(body.capabilities.pwaInstallable, true);
   });
 });
 
@@ -227,7 +229,9 @@ test("chat request sends product identity and live capability limits as system i
       });
       assert.equal(response.status, 200);
       assert.match(captured.systemInstruction.parts[0].text, /created by Aditya Anmol/);
-      assert.ok(captured.systemInstruction.parts[0].text.includes("Research workspace remains a placeholder"));
+      assert.ok(captured.systemInstruction.parts[0].text.includes("Research workspace that searches recent GDELT news records"));
+      assert.ok(captured.systemInstruction.parts[0].text.includes("browser-side sandboxed HTML/JavaScript runner"));
+      assert.ok(captured.systemInstruction.parts[0].text.includes("not a full web crawler"));
       assert.ok(captured.systemInstruction.parts[0].text.includes("Asia/Kolkata"));
     });
   } finally {
