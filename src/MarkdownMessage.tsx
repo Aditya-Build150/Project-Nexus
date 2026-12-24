@@ -34,7 +34,8 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
 }
 
 export default function MarkdownMessage({ content }: { content: string }) {
-  const lines = content.replace(/\r\n?/g, "\n").split("\n");
+  const normalized = content.replace(/\]\(\[(https?:\/\/[^)\]]+)\]\)/g, "]($1)");
+  const lines = normalized.replace(/\r\n?/g, "\n").split("\n");
   const blocks: React.ReactNode[] = [];
   let i = 0;
   while (i < lines.length) {
