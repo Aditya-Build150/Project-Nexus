@@ -341,7 +341,7 @@ test("academic endpoint returns parsed arXiv paper records", async () => {
   globalThis.fetch = async input => {
     const url = new URL(String(input));
     if (url.hostname === "export.arxiv.org") {
-      return new Response("<feed xmlns=\\"http://www.w3.org/2005/Atom\\"><entry><id>https://arxiv.org/abs/2601.12345</id><title>AI &amp; Learning Systems</title><summary>A concise abstract about learning systems.</summary><published>2026-12-20T12:00:00Z</published><author><name>Example Author</name></author></entry></feed>", {
+      return new Response('<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/2601.12345</id><title>AI &amp; Learning Systems</title><summary>A concise abstract about learning systems.</summary><published>2026-12-20T12:00:00Z</published><author><name>Example Author</name></author></entry></feed>', {
         status: 200, headers: { "Content-Type": "application/atom+xml" }
       });
     }
