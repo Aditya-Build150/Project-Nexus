@@ -115,7 +115,7 @@ export async function callGemini(contents, generationConfig = { maxOutputTokens:
         }
       } catch (error) {
         if (error === lastError) {
-          if (!isRetryableStatus(error.statusCode === 429 ? 429 : error.statusCode)) throw error;
+          if (error.code === "AI_PROVIDER_ERROR") throw error;
           if (attempt === GEMINI_MAX_ATTEMPTS - 1) break;
         } else {
           lastError = error?.name === "TimeoutError" || error?.name === "AbortError"
