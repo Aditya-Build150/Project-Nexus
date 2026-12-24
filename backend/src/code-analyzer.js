@@ -1,5 +1,6 @@
-import * as tsModule from "typescript";
-const ts = tsModule.default ?? tsModule;
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
 const MAX_SOURCE_CHARS=100000;
 const supported=new Set(["javascript","typescript","python","html","css"]);
 const voidTags=new Set(["area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"]);
