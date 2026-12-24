@@ -294,3 +294,21 @@
 .academy-quiz-actions button:disabled { opacity: .5; }
 .academy-quiz-actions span { display: inline-flex; align-items: center; gap: 5px; color: #8ce6bd; font-size: 11px; }
 .academy-quiz-feedback.success { color: #8ce6bd; }
+
+
+.research-search select {
+  max-width: 190px;
+  padding: 8px 9px;
+  border: 1px solid rgba(145,180,205,.22);
+  border-radius: 7px;
+  background: #101a29;
+  color: #c8d9e9;
+  font: inherit;
+}
+.research-abstract {
+  margin: 8px 0 0;
+  color: #91a6ba;
+  font-size: 11px;
+  line-height: 1.6;
+}
+@media(max-width:560px) { .research-search select { flex: 1 1 100%; max-width: none; } }
