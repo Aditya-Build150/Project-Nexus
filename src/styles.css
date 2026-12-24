@@ -328,3 +328,17 @@
   white-space: nowrap;
 }
 @media(max-width:560px) { .install-app { padding: 7px; font-size: 0; } .install-app svg { width: 16px; height: 16px; } }
+
+/* Private access gate */
+.nexus-lock-screen{min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,#123044 0%,#080d18 58%)}
+.nexus-lock-card{width:min(420px,100%);display:grid;gap:13px;padding:30px;border:1px solid #65e8f544;border-radius:16px;background:#101a29;box-shadow:0 24px 80px #0008}
+.nexus-lock-mark{width:48px;height:48px;display:grid;place-items:center;border:1px solid #65e8f555;border-radius:13px;background:#153449;color:#78e8ef}
+.nexus-lock-kicker{font:10px 'DM Mono';letter-spacing:2px;color:#78e8ef}
+.nexus-lock-card h1{margin:0;color:#edf6ff;font:600 29px 'Space Grotesk'}
+.nexus-lock-card p{margin:0;color:#9aacc1;font-size:13px;line-height:1.6}
+.nexus-lock-card label{margin-top:8px;color:#b9cadd;font-size:11px}
+.nexus-lock-card input{width:100%;padding:12px;border:1px solid #34495f;border-radius:8px;background:#0b1523;color:#edf6ff;font:14px 'DM Sans'}
+.nexus-lock-card button{padding:12px;border:0;border-radius:8px;background:#72e7ef;color:#07131b;font-weight:700}
+.nexus-lock-card button:disabled{opacity:.5}
+.nexus-lock-card small{margin-top:5px;color:#71869d;font-size:10px;line-height:1.5}
+.nexus-lock-error{padding:10px;border:1px solid #e6a36b55;border-radius:7px;background:#4a2b1c44;color:#f0c39c;font-size:11px;line-height:1.5}
