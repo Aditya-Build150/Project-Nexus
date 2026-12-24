@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Bot, CheckCircle2, ChevronRight, Code2, Send } from "lucide-react";
 import { createProject, setActiveProject, type ProjectFile } from "./project-store";
 
@@ -66,7 +66,7 @@ export default function AcademyPanel({ onOpen }: Props) {
     onOpen();
   }
 
-  async function askTutor(event: React.FormEvent<HTMLFormElement>) {
+  async function askTutor(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const question = tutorInput.trim();
     if (!question || tutorBusy) return;
