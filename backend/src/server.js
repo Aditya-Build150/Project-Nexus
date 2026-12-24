@@ -57,8 +57,10 @@ function providerError(message, statusCode, code) {
   return error;
 }
 
-const GEMINI_MAX_ATTEMPTS = 3;
-const GEMINI_ATTEMPT_TIMEOUT_MS = 18_000;
+const GEMINI_MAX_ATTEMPTS = 2;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 12_000;
+const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || "gemini-3.5-flash-lite")
+  .split(",").map(model => model.trim()).filter(Boolean);
 
 function retryDelayMs(attempt, retryAfterHeader) {
   if (retryAfterHeader) {
@@ -66,9 +68,9 @@ function retryDelayMs(attempt, retryAfterHeader) {
     const dateDelay = Number.isFinite(seconds)
       ? seconds * 1000
       : Math.max(0, Date.parse(retryAfterHeader) - Date.now());
-    if (Number.isFinite(dateDelay) && dateDelay > 0) return Math.min(dateDelay, 3_000);
+    if (Number.isFinite(dateDelay) && dateDelay > 0) return Math.min(dateDelay, 2_000);
   }
-  return Math.min(1_000 * (2 ** attempt), 3_000);
+  return Math.min(800 * (2 ** attempt), 2_000);
 }
 
 function isRetryableStatus(status) {
@@ -81,46 +83,57 @@ export async function callGemini(contents, generationConfig = { maxOutputTokens:
     throw providerError("AI provider is not configured. Add GEMINI_API_KEY to the backend environment.", 503, "AI_PROVIDER_NOT_CONFIGURED");
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
+  const models = [...new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS].filter(Boolean))];
   let lastError;
 
-  for (let attempt = 0; attempt < GEMINI_MAX_ATTEMPTS; attempt += 1) {
-    let retryAfter = null;
-    try {
-      const upstream = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({ contents, generationConfig }),
-        signal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS)
-      });
-      const data = await upstream.json().catch(() => ({}));
-      if (!upstream.ok) {
-        const retryable = isRetryableStatus(upstream.status);
-        lastError = providerError(
-          data.error?.message || "The AI provider request failed.",
-          upstream.status === 429 ? 429 : (upstream.status >= 500 ? 503 : 502),
-          upstream.status === 429 ? "AI_RATE_LIMITED" : retryable ? "AI_PROVIDER_BUSY" : "AI_PROVIDER_ERROR"
-        );
-        retryAfter = upstream.headers?.get?.("retry-after") || null;
-        if (!retryable || attempt === GEMINI_MAX_ATTEMPTS - 1) throw lastError;
-      } else {
-        const answer = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
-        if (!answer) throw providerError("The AI provider returned no text. Try again.", 502, "EMPTY_AI_RESPONSE");
-        return answer;
+  for (const model of models) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    for (let attempt = 0; attempt < GEMINI_MAX_ATTEMPTS; attempt += 1) {
+      let retryAfter = null;
+      try {
+        const upstream = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({ contents, generationConfig }),
+          signal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS)
+        });
+        const data = await upstream.json().catch(() => ({}));
+        if (!upstream.ok) {
+          const retryable = isRetryableStatus(upstream.status);
+          lastError = providerError(
+            data.error?.message || `The AI provider request failed with HTTP ${upstream.status}.`,
+            upstream.status === 429 ? 429 : (upstream.status >= 500 ? 503 : 502),
+            upstream.status === 429 ? "AI_RATE_LIMITED" : retryable ? "AI_PROVIDER_BUSY" : "AI_PROVIDER_ERROR"
+          );
+          retryAfter = upstream.headers?.get?.("retry-after") || null;
+          if (!retryable) throw lastError;
+          if (attempt === GEMINI_MAX_ATTEMPTS - 1) break;
+        } else {
+          const answer = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
+          if (!answer) throw providerError("The AI provider returned no text. Try again.", 502, "EMPTY_AI_RESPONSE");
+          return { text: answer, model };
+        }
+      } catch (error) {
+        if (error === lastError) {
+          if (!isRetryableStatus(error.statusCode === 429 ? 429 : error.statusCode)) throw error;
+          if (attempt === GEMINI_MAX_ATTEMPTS - 1) break;
+        } else {
+          lastError = error?.name === "TimeoutError" || error?.name === "AbortError"
+            ? providerError("The AI provider took too long to respond.", 504, "AI_PROVIDER_TIMEOUT")
+            : providerError("Could not reach the AI provider.", 503, "AI_PROVIDER_UNAVAILABLE");
+          if (attempt === GEMINI_MAX_ATTEMPTS - 1) break;
+        }
       }
-    } catch (error) {
-      if (error === lastError) throw error;
-      lastError = error?.name === "TimeoutError" || error?.name === "AbortError"
-        ? providerError("The AI provider took too long to respond. Please retry.", 504, "AI_PROVIDER_TIMEOUT")
-        : providerError("Could not reach the AI provider. Please retry.", 503, "AI_PROVIDER_UNAVAILABLE");
-      if (attempt === GEMINI_MAX_ATTEMPTS - 1) throw lastError;
-    }
 
-    const delay = retryDelayMs(attempt, retryAfter);
-    await new Promise(resolve => setTimeout(resolve, delay));
+      await new Promise(resolve => setTimeout(resolve, retryDelayMs(attempt, retryAfter)));
+    }
   }
 
-  throw lastError || providerError("The AI provider is temporarily unavailable. Please retry.", 503, "AI_PROVIDER_BUSY");
+  throw providerError(
+    `All configured Gemini models are temporarily unavailable. Last error: ${lastError?.message || "No response"}` ,
+    lastError?.statusCode || 503,
+    lastError?.code || "AI_PROVIDER_BUSY"
+  );
 }
 
 async function generateWithGemini(messages) {
@@ -160,11 +173,12 @@ async function generateProjectWithGemini({ prompt, kind }) {
     "Do not claim that the project was executed or tested. Make source readable and add brief comments only where helpful.",
     "User project request: " + prompt.trim()
   ].join("\n");
-  const answer = await callGemini([{ role: "user", parts: [{ text: instruction }] }], {
+  const generation = await callGemini([{ role: "user", parts: [{ text: instruction }] }], {
     maxOutputTokens: 8192,
     temperature: 0.35,
     responseMimeType: "application/json"
   });
+  const answer = generation.text;
 
   let parsed;
   try {
@@ -207,7 +221,7 @@ async function generateProjectWithGemini({ prompt, kind }) {
   if (kind === "javascript" && !files.some(file => file.name === "main.js")) {
     throw providerError("The generated JavaScript project is missing main.js.", 502, "BUILD_ENTRY_FILE_MISSING");
   }
-  return files;
+  return { files, model: generation.model };
 }
 
 export function createNexusServer() {
@@ -264,8 +278,8 @@ export function createNexusServer() {
     if (request.method === "POST" && url.pathname === "/api/build") {
       try {
         const body = await readJson(request);
-        const files = await generateProjectWithGemini({ prompt: body.prompt, kind: body.kind });
-        sendJson(response, 200, { ok: true, files, provider: "gemini", model: GEMINI_MODEL, executed: false });
+        const generated = await generateProjectWithGemini({ prompt: body.prompt, kind: body.kind });
+        sendJson(response, 200, { ok: true, files: generated.files, provider: "gemini", model: generated.model, executed: false });
       } catch (error) {
         sendJson(response, error.statusCode || 500, {
           error: { code: error.code || "BUILD_FAILED", message: error.message || "The project could not be generated." }
@@ -282,8 +296,8 @@ export function createNexusServer() {
           sendJson(response, 400, { error: { code: "INVALID_MESSAGES", message: validationError } });
           return;
         }
-        const reply = await generateWithGemini(body.messages);
-        sendJson(response, 200, { reply, provider: "gemini", model: GEMINI_MODEL });
+        const generated = await generateWithGemini(body.messages);
+        sendJson(response, 200, { reply: generated.text, provider: "gemini", model: generated.model });
       } catch (error) {
         sendJson(response, error.statusCode || 500, {
           error: { code: error.code || "INVALID_REQUEST", message: error.message || "The request could not be processed." }
