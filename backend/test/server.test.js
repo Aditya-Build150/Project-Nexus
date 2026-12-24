@@ -64,6 +64,30 @@ test("project check endpoint returns a static multi-file audit", async () => {
   });
 });
 
+test("project check endpoint rejects parent-directory file paths", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/test", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ files: [{ name: "../outside.js", content: "console.log('no')" }] })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.match(body.error, /safe relative path/);
+  });
+});
+
+test("project check endpoint rejects duplicate paths ignoring case", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/test", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ files: [{ name: "App.js", content: "" }, { name: "app.js", content: "" }] })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.match(body.error, /Duplicate project file/);
+  });
+});
+
 test("project check endpoint rejects an empty project", async () => {
   await withServer(async base => {
     const response = await fetch(base + "/api/test", {
