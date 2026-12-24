@@ -53,6 +53,7 @@ export default function CodeWorkspace() {
   const [projectCheckState, setProjectCheckState] = useState<"idle" | "checking" | "done" | "error">("idle");
   const [aiHelp, setAiHelp] = useState("");
   const [aiHelpError, setAiHelpError] = useState("");
+  const [suggestedCode, setSuggestedCode] = useState("");
   const [aiHelpBusy, setAiHelpBusy] = useState(false);
   const activeFile = files.find(file => file.name === activeName) || files[0];
   const source = activeFile.content;
@@ -208,10 +209,11 @@ export default function CodeWorkspace() {
     setAiHelpBusy(true);
     setAiHelp("");
     setAiHelpError("");
+    setSuggestedCode("");
     const diagnosticText = compilerResult?.diagnostics?.map(item => `Line ${item.line}:${item.column} [${item.category}] ${item.message}`).join("\n") || findings.map(item => `Line ${item.line}: ${item.message}`).join("\n") || "No diagnostics available.";
     const instruction = mode === "explain"
       ? "Explain this file to a beginner. Describe its purpose, important parts, and how the flow works. Do not rewrite it."
-      : "Review this file and its diagnostics. Suggest the smallest safe fixes, explain why each is needed, and show focused replacement snippets. Do not claim you ran the code.";
+       : "Review this file and its diagnostics. Return a short explanation followed by exactly one complete corrected replacement for this entire file in a fenced code block using the appropriate language tag. Preserve intended behavior and avoid unrelated changes. Do not claim you ran the code.";
     try {
       const response = await fetch(API_URL + "/api/chat", {
         method: "POST",
@@ -221,6 +223,10 @@ export default function CodeWorkspace() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || typeof data.reply !== "string" || !data.reply.trim()) throw new Error(data.error?.message || "The code assistant could not respond.");
       setAiHelp(data.reply);
+      if (mode === "fix") {
+        const match = data.reply.match(/```(?:javascript|js|typescript|ts|python|html|css)?\\s*\\n([\\s\\S]*?)```/i);
+        if (match?.[1]?.trim()) setSuggestedCode(match[1].replace(/\\n$/, ""));
+      }
     } catch (error) {
       setAiHelpError(error instanceof Error ? error.message : "Could not reach the code assistant.");
     } finally {
@@ -326,7 +332,7 @@ export default function CodeWorkspace() {
         <textarea aria-label="Code editor" spellCheck={false} value={source} onChange={event => updateSource(event.target.value)} />
       </div>
       <div className="editor-footer"><span>{lines} lines · {source.length} characters · {language}</span><div><button onClick={() => askCodeAssistant("explain")} disabled={aiHelpBusy}><Sparkles size={13}/> Explain with AI</button><button onClick={() => askCodeAssistant("fix")} disabled={aiHelpBusy}><Sparkles size={13}/> Suggest fixes</button><button onClick={() => setShowChecks(value => !value)}>{showChecks ? "Hide checks" : "Show checks"}</button></div></div>
-      {(aiHelpBusy || aiHelp || aiHelpError) && <section className="diagnostics ai-code-help"><div className="diagnostics-title"><div><Sparkles size={16}/> Nexus Code assistant</div><span>{aiHelpBusy ? "Thinking…" : "Review suggestions before editing"}</span></div>{aiHelpError && <div className="analysis-message error">{aiHelpError}</div>}{aiHelp && <pre>{aiHelp}</pre>}</section>}
+      {(aiHelpBusy || aiHelp || aiHelpError) && <section className="diagnostics ai-code-help"><div className="diagnostics-title"><div><Sparkles size={16}/> Nexus Code assistant</div><span>{aiHelpBusy ? "Thinking…" : "Review suggestions before editing"}</span></div>{aiHelpError && <div className="analysis-message error">{aiHelpError}</div>}{aiHelp && <pre>{aiHelp}</pre>}{suggestedCode && <div className="analysis-message"><b>Complete replacement detected.</b> Review it before applying; this replaces the entire active file.</div>}{suggestedCode && <button type="button" onClick={() => { updateSource(suggestedCode); setSuggestedCode(""); setAiHelp("Suggested replacement applied. Automatic diagnostics will re-run; run project checks to verify the project."); }}>Apply suggested replacement</button>}</section>}
       {showChecks && <section className="diagnostics">
         <div className="diagnostics-title"><div><CheckCircle2 size={16} /> Code diagnostics</div><span>{analysisState === "checking" ? "Checking…" : compilerResult ? (compilerResult.errorCount || 0) + " errors · " + (compilerResult.warningCount || 0) + " warnings" : findings.length + " quick findings"}</span></div>
         {analysisState === "error" && <div className="analysis-message error"><AlertCircle size={15} /> {analysisMessage}</div>}
