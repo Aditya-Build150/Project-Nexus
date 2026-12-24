@@ -103,14 +103,23 @@ export default function CameraCapture({ onCapture, onClose }: Props) {
       const moduleUrl = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
       const vision = await import(/* @vite-ignore */ moduleUrl);
       const fileset = await vision.FilesetResolver.forVisionTasks(WASM_URL);
-      const landmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+      const options = {
         baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
         runningMode: "VIDEO",
         numHands: 1,
         minHandDetectionConfidence: 0.65,
         minHandPresenceConfidence: 0.6,
         minTrackingConfidence: 0.6
-      });
+      };
+      let landmarker: HandLandmarkerInstance;
+      try {
+        landmarker = await vision.HandLandmarker.createFromOptions(fileset, options);
+      } catch {
+        landmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+          ...options,
+          baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" }
+        });
+      }
       landmarkerRef.current = landmarker;
       setGestureReady(true);
       setAutoCapture(true);
