@@ -212,10 +212,10 @@ async function getWeather(city) {
 }
 
 function decodeXml(value) {
-  return value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1")
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
     .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
     .trim();
 }
@@ -230,7 +230,7 @@ async function getGoogleNewsFallback(query) {
   if (!response.ok) throw providerError("The fallback news source is unavailable.", 502, "NEWS_FALLBACK_UNAVAILABLE");
   const xml = await response.text();
   const readTag = (item, tag) => decodeXml(item.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"))?.[1] || "");
-  const articles = [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].slice(0, 8).map(match => {
+  const articles = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, 8).map(match => {
     const item = match[1];
     return {
       title: readTag(item, "title").slice(0, 300),
@@ -239,7 +239,7 @@ async function getGoogleNewsFallback(query) {
       publishedAt: readTag(item, "pubDate"),
       language: "English"
     };
-  }).filter(article => article.title && /^https?:\\/\\//i.test(article.url));
+  }).filter(article => article.title && /^https?:\/\//i.test(article.url));
   return { query, retrievedAt: new Date().toISOString(), articles, source: "Google News RSS fallback" };
 }
 
