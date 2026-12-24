@@ -6,11 +6,12 @@ import AcademyPanel from "./AcademyPanel";
 import ResearchPanel from "./ResearchPanel";
 import MarkdownMessage from "./MarkdownMessage";
 import CameraCapture from "./CameraCapture";
-import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X } from "lucide-react";
+import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X, Download } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
 type AttachedImage = { name: string; mimeType: string; data: string; dataUrl: string };
 type Message = { role: "user" | "assistant"; content: string; image?: AttachedImage };
+type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
 const API_URL = import.meta.env.VITE_NEXUS_API_URL || "";
 const items = [
@@ -32,6 +33,35 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "unconfigured" | "offline">("checking");
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+
+  useEffect(() => {
+    const installed = window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+    setIsInstalled(installed);
+    const handleInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as InstallPromptEvent);
+    };
+    const handleInstalled = () => {
+      setInstallPrompt(null);
+      setIsInstalled(true);
+    };
+    window.addEventListener("beforeinstallprompt", handleInstallPrompt);
+    window.addEventListener("appinstalled", handleInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, []);
+
+  async function installApp() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === "accepted") setIsInstalled(true);
+    setInstallPrompt(null);
+  }
 
   useEffect(() => {
     let active = true;
@@ -163,6 +193,7 @@ export default function App() {
         <header>
           <button className="hamb" onClick={() => setMobile(true)}><Menu size={20} /></button>
           <div className="crumb">Workspace <span>/</span> <b>{section}</b></div>
+          {installPrompt && !isInstalled && <button className="install-app" onClick={() => { void installApp(); }}><Download size={14}/> Install app</button>}
           <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Settings"><Settings2 size={17} /></button></div>
         </header>
         <section className="content">
