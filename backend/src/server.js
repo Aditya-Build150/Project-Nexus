@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 import { analyzeSource, analyzeProject } from "./code-analyzer.js";
 
 const PORT = Number(process.env.PORT || 8787);
@@ -9,6 +10,44 @@ const MAX_MESSAGES = 30;
 const MAX_MESSAGE_CHARS = 20_000;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const BUILD_KINDS = new Set(["website", "javascript", "python"]);
+
+
+const ACCESS_COOKIE = "nexus_access";
+const ACCESS_SESSION_SECONDS = 7 * 24 * 60 * 60;
+function accessConfigured() { return Boolean(process.env.NEXUS_ACCESS_PASSWORD && process.env.NEXUS_SESSION_SECRET); }
+function cookieValue(request, name) {
+  for (const item of String(request.headers.cookie || "").split(";")) {
+    const separator = item.indexOf("=");
+    if (separator >= 0 && item.slice(0, separator).trim() === name) return item.slice(separator + 1).trim();
+  }
+  return "";
+}
+function signAccessPayload(payload) { return createHmac("sha256", process.env.NEXUS_SESSION_SECRET).update(payload).digest("base64url"); }
+function hasValidAccessSession(request) {
+  if (!accessConfigured()) return false;
+  const token = cookieValue(request, ACCESS_COOKIE);
+  const separator = token.lastIndexOf(".");
+  if (separator < 1) return false;
+  const payload = token.slice(0, separator);
+  const expected = Buffer.from(signAccessPayload(payload));
+  const supplied = Buffer.from(token.slice(separator + 1));
+  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) return false;
+  try {
+    const session = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return Number.isFinite(session.exp) && session.exp > Math.floor(Date.now() / 1000);
+  } catch { return false; }
+}
+function issueAccessCookie(request, response) {
+  const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + ACCESS_SESSION_SECONDS })).toString("base64url");
+  const token = payload + "." + signAccessPayload(payload);
+  const secure = request.headers["x-forwarded-proto"] === "https" || process.env.NODE_ENV === "production";
+  response.setHeader("Set-Cookie", ACCESS_COOKIE + "=" + token + "; HttpOnly; Path=/; SameSite=Lax; Max-Age=" + ACCESS_SESSION_SECONDS + (secure ? "; Secure" : ""));
+}
+function accessPasswordMatches(candidate) {
+  const expected = createHash("sha256").update(process.env.NEXUS_ACCESS_PASSWORD || "").digest();
+  const supplied = createHash("sha256").update(candidate).digest();
+  return timingSafeEqual(expected, supplied);
+}
 
 function sendJson(response, statusCode, payload) {
   response.writeHead(statusCode, {
@@ -483,8 +522,38 @@ export function createNexusServer() {
       return;
     }
 
-    const url = new URL(request.url || "/", "http://localhost");
 
+    const url = new URL(request.url || "/", "http://localhost");
+    if (request.method === "GET" && url.pathname === "/api/access/status") {
+      sendJson(response, 200, { configured: accessConfigured(), authenticated: accessConfigured() && hasValidAccessSession(request) });
+      return;
+    }
+    if (request.method === "POST" && url.pathname === "/api/access/login") {
+      if (!accessConfigured()) {
+        sendJson(response, 503, { error: { code: "ACCESS_NOT_CONFIGURED", message: "The owner must configure the private access password and session secret in the deployment environment." } });
+        return;
+      }
+      try {
+        const body = await readJson(request);
+        if (typeof body.password !== "string" || body.password.length > 256 || !accessPasswordMatches(body.password)) {
+          sendJson(response, 401, { error: { code: "INVALID_ACCESS_PASSWORD", message: "Incorrect password." } });
+          return;
+        }
+        issueAccessCookie(request, response);
+        sendJson(response, 200, { ok: true });
+      } catch (error) {
+        sendJson(response, error.statusCode || 400, { error: { code: "ACCESS_LOGIN_FAILED", message: error.message || "Could not verify the password." } });
+      }
+      return;
+    }
+    if (!accessConfigured()) {
+      sendJson(response, 503, { error: { code: "ACCESS_NOT_CONFIGURED", message: "Nexus access protection is not configured yet." } });
+      return;
+    }
+    if (!hasValidAccessSession(request)) {
+      sendJson(response, 401, { error: { code: "ACCESS_REQUIRED", message: "Enter the Nexus access password to continue." } });
+      return;
+    }
     if (request.method === "GET" && url.pathname === "/api/health") {
       sendJson(response, 200, {
         ok: true,
