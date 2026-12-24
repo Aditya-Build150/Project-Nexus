@@ -13,11 +13,11 @@
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
+    "typescript": "^5.9.3",
     "vite": "latest"
   },
   "devDependencies": {
     "@types/react": "latest",
-    "@types/react-dom": "latest",
-    "typescript": "latest"
+    "@types/react-dom": "latest"
   }
 }
