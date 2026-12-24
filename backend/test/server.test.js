@@ -340,7 +340,7 @@ test("chat detects Mumbai news requests and injects retrieved article context", 
       });
       assert.equal(response.status, 200);
       assert.match(captured.systemInstruction.parts[0].text, /Mumbai local news item/);
-      assert.match(captured.systemInstruction.parts[0].text, /https:\\/\\/news.example\\/item/);
+      assert.ok(captured.systemInstruction.parts[0].text.includes("https://news.example/item"));
     });
   } finally {
     globalThis.fetch = originalFetch;
