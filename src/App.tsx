@@ -136,7 +136,7 @@ export default function App() {
         <div className="composerwrap">
           {section === "Chat" && <div className="composer">
             <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder="Ask Nexus anything or describe what you want to build..." />
-            <div><span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : "Backend API"}</span><button disabled={!prompt.trim() || busy} onClick={send}><ArrowUp size={18} /></button></div>
+            <div><span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : "Backend API"}</span><button disabled={!prompt.trim() || busy} onClick={() => { void send(); }}><ArrowUp size={18} /></button></div>
           </div>}
           {section === "Chat" && <p className="disclaimer">Prototype · AI replies require a server-side provider key.</p> }
         </div>
