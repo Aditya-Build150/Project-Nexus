@@ -121,3 +121,32 @@
 @media(max-width:520px){.camera-backdrop{padding:8px}.camera-dialog{border-radius:12px}.camera-view{aspect-ratio:4/5;max-height:58vh}.camera-controls{padding:13px 9px 9px;gap:6px}.camera-secondary{font-size:9px;padding:0 7px;gap:4px}.camera-shutter{width:48px;height:48px}.camera-privacy{font-size:9px}}
 
 .camera-gesture-readout{min-width:118px;text-align:center;color:#91a9bf;font-size:10px;line-height:1.4}
+
+
+/* Isolated runtime output */
+.runtime-output {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid rgba(105, 225, 235, .2);
+  border-radius: 12px;
+  background: rgba(4, 13, 24, .72);
+}
+.runtime-output > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.runtime-output small { color: var(--muted, #9aabbc); }
+.runtime-output pre {
+  margin: 6px 0;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .045);
+  color: #c8f5f6;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.runtime-output p { margin: 0; color: var(--muted, #9aabbc); font-size: 12px; }
