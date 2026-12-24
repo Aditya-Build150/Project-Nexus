@@ -80,7 +80,7 @@ test("project check endpoint rejects duplicate paths ignoring case", async () =>
   await withServer(async base => {
     const response = await fetch(base + "/api/test", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ files: [{ name: "App.js", content: "" }, { name: "app.js", content: "" }] })
+      body: JSON.stringify({ files: [{ name: "App.js", content: "console.log(1);" }, { name: "app.js", content: "console.log(2);" }] })
     });
     const body = await response.json();
     assert.equal(response.status, 400);
