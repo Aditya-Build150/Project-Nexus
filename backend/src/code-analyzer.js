@@ -1,8 +1,12 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const tsModule = require("typescript");
-const ts = tsModule.default ?? tsModule;
-const ScriptKind = ts.ScriptKind ?? { JS: 1, JSX: 2, TS: 3, TSX: 4 };
+// Load the TypeScript CommonJS runtime entry directly so Vercel's ESM bundling
+// cannot expose a partial namespace wrapper without compiler enums.
+const ts = require("typescript/lib/typescript.js");
+const ScriptKind = ts.ScriptKind;
+if (!ts.ScriptTarget || !ts.DiagnosticCategory || !ts.ScriptKind || !ts.ModuleKind || !ts.ModuleResolutionKind || !ts.JsxEmit) {
+  throw new Error("The TypeScript compiler runtime is incomplete or could not be loaded.");
+}
 const MAX_SOURCE_CHARS=100000;
 const supported=new Set(["javascript","typescript","python","html","css"]);
 const voidTags=new Set(["area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"]);
