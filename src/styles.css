@@ -312,3 +312,19 @@
   line-height: 1.6;
 }
 @media(max-width:560px) { .research-search select { flex: 1 1 100%; max-width: none; } }
+
+
+.install-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 7px 10px;
+  border: 1px solid rgba(112,232,241,.3);
+  border-radius: 7px;
+  background: rgba(22,51,68,.7);
+  color: #bdf5f7;
+  font-size: 11px;
+  white-space: nowrap;
+}
+@media(max-width:560px) { .install-app { padding: 7px; font-size: 0; } .install-app svg { width: 16px; height: 16px; } }
