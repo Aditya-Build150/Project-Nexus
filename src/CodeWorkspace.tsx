@@ -120,7 +120,7 @@ export default function CodeWorkspace() {
       }
     }
     return documentHtml;
-  }, [files]);
+  }, [files, runtimeToken]);
 
 
   useEffect(() => {
