@@ -61,6 +61,8 @@ export default function AcademyPanel({ onOpen }: Props) {
   const { level, step, completed } = progress;
   const lesson = lessons[step];
 
+  useEffect(() => { setQuizSelection(null); setQuizFeedback(""); }, [step]);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
@@ -148,13 +150,20 @@ export default function AcademyPanel({ onOpen }: Props) {
         </button>)}
       </aside>
       <article className="lesson-card">
-        <div className="lesson-progress">LESSON {step + 1} OF {lessons.length} · {completed.length} COMPLETED</div>
+        <div className="lesson-progress">LESSON {step + 1} OF {lessons.length} · {completed.length} COMPLETED · {progress.quizPassed.length} CHECKS PASSED</div>
         <h2>{lesson.title}</h2>
         <p>{lesson.goal}</p>
         <div className="lesson-task"><b>Your task</b><p>{lesson.task}</p></div>
         {level !== "Challenge" && <div className="lesson-task"><b>{level === "Beginner" ? "Step-by-step hint" : "Hint"}</b><p>{lesson.hint}</p></div>}
         {level !== "Challenge" && <div className="lesson-task"><b>What to remember</b><p>{lesson.check}</p></div>}
         {level === "Challenge" && <small className="lesson-level">Challenge mode: try the task without hints, then use the checks in Nexus Code to review your work.</small>}
+        <section className="academy-quiz">
+          <div className="academy-quiz-heading"><b>Knowledge check</b><small>Pass this short check to complete the lesson.</small></div>
+          <p>{lesson.quiz.question}</p>
+          <div className="academy-quiz-options">{lesson.quiz.options.map((option, index) => <button type="button" key={option} className={quizSelection === index ? "selected" : ""} onClick={() => { setQuizSelection(index); setQuizFeedback(""); }}>{option}</button>)}</div>
+          <div className="academy-quiz-actions"><button type="button" onClick={checkQuiz} disabled={progress.quizPassed.includes(step)}>Check answer</button>{progress.quizPassed.includes(step) && <span><CheckCircle2 size={14}/> Passed</span>}</div>
+          {quizFeedback && <small className={progress.quizPassed.includes(step) ? "academy-quiz-feedback success" : "academy-quiz-feedback"}>{quizFeedback}</small>}
+        </section>
         <section className="academy-tutor">
           <div className="academy-tutor-heading"><Bot size={17}/><div><b>Ask the AI tutor</b><small>Questions are answered using this lesson as context.</small></div></div>
           {tutorMessages.length > 0 && <div className="academy-tutor-thread">{tutorMessages.map((message,index)=><div className={message.role === "assistant" ? "academy-tutor-message assistant" : "academy-tutor-message user"} key={index}><b>{message.role === "assistant" ? "Nexus" : "You"}</b><p>{message.content}</p></div>)}</div>}
