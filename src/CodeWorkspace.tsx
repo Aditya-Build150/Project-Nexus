@@ -63,6 +63,7 @@ export default function CodeWorkspace() {
   const [previewVersion, setPreviewVersion] = useState(0);
   const [runtimeToken, setRuntimeToken] = useState(() => crypto.randomUUID());
   const [runtimeOutput, setRuntimeOutput] = useState<string[]>([]);
+  const [runtimeTests, setRuntimeTests] = useState("nexusTest(\"adds numbers\", () => nexusAssert(2 + 3 === 5, \"2 + 3 should equal 5\"));");
   const [runtimeState, setRuntimeState] = useState<"idle" | "running" | "complete">("idle");
   const previewFrame = useRef<HTMLIFrameElement>(null);
 
@@ -70,7 +71,8 @@ export default function CodeWorkspace() {
     function receiveRuntimeMessage(event: MessageEvent) {
       if (event.source !== previewFrame.current?.contentWindow || !event.data || event.data.token !== runtimeToken) return;
       if (event.data.type === "nexus-console") setRuntimeOutput(current => [...current, String(event.data.message).slice(0, 1200)].slice(-100));
-      if (event.data.type === "nexus-finished") setRuntimeState("complete");
+      if (event.data.type === "nexus-test-result") setRuntimeOutput(current => [...current, String(event.data.message).slice(0, 1200)].slice(-100));
+      if (event.data.type === "nexus-finished") { setRuntimeOutput(current => [...current, String(event.data.message || "Runtime finished.")]); setRuntimeState("complete"); }
     }
     window.addEventListener("message", receiveRuntimeMessage);
     return () => window.removeEventListener("message", receiveRuntimeMessage);
@@ -102,7 +104,24 @@ export default function CodeWorkspace() {
       console.error = (...args) => send("nexus-console", "ERROR: " + args.map(String).join(" "));
       addEventListener("error", event => send("nexus-console", "Runtime error: " + event.message));
       addEventListener("unhandledrejection", event => send("nexus-console", "Unhandled rejection: " + String(event.reason)));
-      addEventListener("load", () => setTimeout(() => send("nexus-finished", "done"), 0));
+      window.__nexusTests = [];
+      window.nexusTest = (name, run) => window.__nexusTests.push({ name: String(name || "Unnamed test"), run });
+      window.nexusAssert = (condition, message) => { if (!condition) throw new Error(message || "Assertion failed"); };
+      addEventListener("load", async () => {
+        let passed = 0;
+        for (const test of window.__nexusTests) {
+          try {
+            await test.run();
+            passed += 1;
+            send("nexus-test-result", "PASS · " + test.name);
+          } catch (error) {
+            send("nexus-test-result", "FAIL · " + test.name + " — " + String(error?.message || error));
+          }
+        }
+        send("nexus-finished", window.__nexusTests.length
+          ? "Runtime checks: " + passed + "/" + window.__nexusTests.length + " passed."
+          : "Runtime finished. No assertions were registered.");
+      });
     })();</script>`;
     const additions = policy + (styles ? "<style>" + styles + "</style>" : "") + bridge;
     let documentHtml = htmlFile?.content || '<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>Nexus JavaScript runner</title></head><body><main><h1>Nexus runtime</h1><pre id="nexus-output"></pre></main></body></html>';
@@ -114,7 +133,9 @@ export default function CodeWorkspace() {
       documentHtml = "<!doctype html><html><head>" + additions + "</head><body>" + documentHtml + "</body></html>";
     }
     if (scripts) {
-      const scriptTag = "<script>" + scripts + "</script>";
+      const safeRuntimeTests = runtimeTests.replace(/<\\/script/gi, "<\\\\/script");
+      const testTag = safeRuntimeTests.trim() ? "<script>" + safeRuntimeTests + "</script>" : "";
+      const scriptTag = "<script>" + scripts + "</script>" + testTag;
       if (/<\/body>/i.test(documentHtml)) {
         documentHtml = documentHtml.replace(/<\/body>/i, scriptTag + "</body>");
       } else if (/<\/html>/i.test(documentHtml)) {
@@ -124,7 +145,7 @@ export default function CodeWorkspace() {
       }
     }
     return documentHtml;
-  }, [files, runtimeToken]);
+  }, [files, runtimeToken, runtimeTests]);
 
 
   useEffect(() => {
@@ -286,7 +307,12 @@ export default function CodeWorkspace() {
       {showPreview && <section className="preview-panel">
         <div className="preview-heading"><div><Eye size={15} /> Browser preview <small>Isolated iframe · network access blocked</small></div><button onClick={() => setPreviewVersion(value => value + 1)}><RefreshCw size={13} /> Refresh</button></div>
         {previewDocument ? <iframe ref={previewFrame} key={previewVersion} title="Nexus isolated project runtime" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={previewDocument} /> : <p className="preview-empty">Add an HTML or JavaScript file to run this project.</p>}
-        <div className="runtime-output"><div><b>Runtime output</b><small>{runtimeState === "running" ? "Running in isolated browser frame…" : runtimeState === "complete" ? "Run completed" : "Not run yet"}</small></div>{runtimeOutput.length ? runtimeOutput.map((line,index)=><pre key={index}>{line}</pre>) : <p>Console messages and runtime errors will appear here. Python execution is not enabled in this browser runner.</p>}</div>
+        <section className="runtime-tests">
+          <label htmlFor="nexus-runtime-tests">JavaScript runtime assertions</label>
+          <textarea id="nexus-runtime-tests" spellCheck={false} value={runtimeTests} onChange={event => setRuntimeTests(event.target.value)} />
+          <small>Use nexusTest("test name", () =&gt; nexusAssert(condition, "failure message")). Tests run inside the same restricted iframe as your project.</small>
+        </section>
+        <div className="runtime-output"><div><b>Runtime output</b><small>{runtimeState === "running" ? "Running in isolated browser frame…" : runtimeState === "complete" ? "Run completed" : "Not run yet"}</small></div>{runtimeOutput.length ? runtimeOutput.map((line,index)=><pre key={index}>{line}</pre>) : <p>Console messages, runtime errors and assertion results will appear here. Python execution is not enabled in this browser runner.</p>}</div>
         <p className="preview-note">JavaScript and HTML execute in a sandboxed iframe with an opaque origin and restrictive Content Security Policy. Network requests are blocked. This is a browser-side safety boundary, not a guarantee against every browser vulnerability. Python execution is not yet available.</p>
       </section>}
       <div className="editor-toolbar">
