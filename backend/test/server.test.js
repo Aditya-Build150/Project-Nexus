@@ -227,7 +227,7 @@ test("chat request sends product identity and live capability limits as system i
       });
       assert.equal(response.status, 200);
       assert.match(captured.systemInstruction.parts[0].text, /created by Aditya Anmol/);
-      assert.match(captured.systemInstruction.parts[0].text, /does not currently perform live web search/);
+      assert.ok(captured.systemInstruction.parts[0].text.includes("Research workspace remains a placeholder"));
       assert.ok(captured.systemInstruction.parts[0].text.includes("Asia/Kolkata"));
     });
   } finally {
