@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { FolderKanban, Code2, Trash2, Pencil, Clock3, Plus, Download, Upload } from "lucide-react";
 import { createProject, deleteProject, loadProjects, renameProject, setActiveProject, type NexusProject, type ProjectFile } from "./project-store";
 type Props = { onOpen: () => void; onCreate: () => void };
@@ -15,7 +15,7 @@ export default function ProjectsPanel({ onOpen, onCreate }: Props) {
     anchor.click();
     URL.revokeObjectURL(url);
   }
-  async function importProject(event: React.ChangeEvent<HTMLInputElement>) {
+  async function importProject(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
