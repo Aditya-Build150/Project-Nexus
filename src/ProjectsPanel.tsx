@@ -2,6 +2,21 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import { FolderKanban, Code2, Trash2, Pencil, Clock3, Plus, Download, Upload } from "lucide-react";
 import { createProject, deleteProject, loadProjects, renameProject, setActiveProject, type NexusProject, type ProjectFile } from "./project-store";
 type Props = { onOpen: () => void; onCreate: () => void };
+
+function validateProjectFiles(raw: unknown): ProjectFile[] {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 100) throw new Error("A project must contain between 1 and 100 files.");
+  let total = 0;
+  return raw.map((item: unknown) => {
+    if (!item || typeof item !== "object") throw new Error("The project contains an invalid file entry.");
+    const entry = item as Record<string, unknown>;
+    const languages = ["JavaScript", "TypeScript", "Python", "HTML", "CSS"];
+    if (typeof entry.name !== "string" || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,79}$/.test(entry.name) || entry.name.includes("..") ||
+        typeof entry.content !== "string" || typeof entry.language !== "string" || !languages.includes(entry.language)) throw new Error("The project contains an unsupported file.");
+    total += entry.content.length;
+    if (total > 500_000) throw new Error("The project source exceeds the 500,000 character limit.");
+    return { name: entry.name, content: entry.content, language: entry.language as ProjectFile["language"] };
+  });
+}
 export default function ProjectsPanel({ onOpen, onCreate }: Props) {
   const [projects, setProjects] = useState<NexusProject[]>(loadProjects);
   const [notice, setNotice] = useState("");
@@ -13,6 +28,16 @@ export default function ProjectsPanel({ onOpen, onCreate }: Props) {
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = project.name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") + ".nexus.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+  function exportBackup() {
+    const backup = { format: "project-nexus-backup", version: 1, exportedAt: new Date().toISOString(), projects: projects.map(project => ({ name: project.name, files: project.files })) };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "nexus-projects-backup.json";
     anchor.click();
     URL.revokeObjectURL(url);
   }
