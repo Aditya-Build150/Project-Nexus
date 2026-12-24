@@ -4,10 +4,11 @@ import ProjectsPanel from "./ProjectsPanel";
 import BuildPanel from "./BuildPanel";
 import AcademyPanel from "./AcademyPanel";
 import MarkdownMessage from "./MarkdownMessage";
-import { Activity, ArrowUp, BookOpen, Code2, FolderKanban, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X } from "lucide-react";
+import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
-type Message = { role: "user" | "assistant"; content: string };
+type AttachedImage = { name: string; mimeType: string; data: string; dataUrl: string };
+type Message = { role: "user" | "assistant"; content: string; image?: AttachedImage };
 
 const API_URL = import.meta.env.VITE_NEXUS_API_URL || "";
 const items = [
@@ -22,6 +23,7 @@ const items = [
 export default function App() {
   const [section, setSection] = useState<Section>("Chat");
   const [prompt, setPrompt] = useState("");
+  const [selectedImage, setSelectedImage] = useState<AttachedImage | null>(null);
   const [mobile, setMobile] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
@@ -44,10 +46,11 @@ export default function App() {
 
   async function send(retryExisting = false) {
     const value = prompt.trim();
-    if ((!value && !retryExisting) || busy) return;
+    const pendingImage = retryExisting ? messages[messages.length - 1]?.image : selectedImage;
+    if ((!value && !pendingImage && !retryExisting) || busy) return;
     const nextMessages: Message[] = retryExisting
       ? messages
-      : [...messages, { role: "user", content: value }];
+      : [...messages, { role: "user", content: value || "Please analyze this image.", ...(pendingImage ? { image: pendingImage } : {}) }];
     if (!retryExisting) {
       setMessages(nextMessages);
       setPrompt("");
@@ -55,10 +58,15 @@ export default function App() {
     setError("");
     setBusy(true);
     try {
-      const response = await fetch(API_URL + "/api/chat", {
+      const lastImage = nextMessages[nextMessages.length - 1]?.image;
+      const response = await fetch(API_URL + (lastImage ? "/api/vision" : "/api/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nextMessages, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata" }),
+        body: JSON.stringify({
+          messages: nextMessages.map(({ role, content }) => ({ role, content })),
+          ...(lastImage ? { image: { mimeType: lastImage.mimeType, data: lastImage.data } } : {}),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata"
+        }),
         signal: AbortSignal.timeout(65_000)
       });
       const data = await response.json().catch(() => ({}));
@@ -69,6 +77,7 @@ export default function App() {
         throw new Error("The API returned an empty response.");
       }
       setMessages(current => [...current, { role: "assistant", content: data.reply }]);
+      setSelectedImage(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not connect to the Nexus API.";
       setError(message.includes("Timeout") || message.includes("timed out")
@@ -79,7 +88,30 @@ export default function App() {
     }
   }
 
+  function chooseImage(file?: File) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Choose a JPEG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setError("Images must be 4 MB or smaller.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      const data = dataUrl.includes(",") ? dataUrl.split(",")[1] : "";
+      if (!data) { setError("The image could not be read. Try selecting it again."); return; }
+      setSelectedImage({ name: file.name || "camera-image", mimeType: file.type, data, dataUrl });
+      setError("");
+    };
+    reader.onerror = () => setError("The image could not be read. Try another image.");
+    reader.readAsDataURL(file);
+  }
+
   function newConversation() {
+    setSelectedImage(null);
     setSection("Chat");
     setMessages([]);
     setError("");
@@ -126,7 +158,7 @@ export default function App() {
               <h2><Sparkles size={18} /> Nexus conversation</h2>
               {messages.map((message, index) => (
                 <article className={message.role === "user" ? "user" : "nexus"} key={index}>
-                  <b>{message.role === "user" ? "You" : "Nexus"}</b><div className="message-body">{message.role === "assistant" ? <MarkdownMessage content={message.content} /> : <p className="plain-message">{message.content}</p>}</div>
+                  <b>{message.role === "user" ? "You" : "Nexus"}</b>{message.image && <img className="chat-image" src={message.image.dataUrl} alt={message.image.name} />}<div className="message-body">{message.role === "assistant" ? <MarkdownMessage content={message.content} /> : <p className="plain-message">{message.content}</p>}</div>
                 </article>
               ))}
               {busy && <article className="nexus"><b>Nexus</b><p>Thinking…</p></article>}
@@ -136,8 +168,18 @@ export default function App() {
         </section>
         <div className="composerwrap">
           {section === "Chat" && <div className="composer">
+            {selectedImage && <div className="image-attachment"><img src={selectedImage.dataUrl} alt="Selected attachment" /><span>{selectedImage.name}</span><button type="button" aria-label="Remove image" onClick={() => setSelectedImage(null)}><X size={15} /></button></div>}
             <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder="Ask Nexus anything or describe what you want to build..." />
-            <div><span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : "Backend API"}</span><button disabled={!prompt.trim() || busy} onClick={() => { void send(); }}><ArrowUp size={18} /></button></div>
+            <div className="composer-actions">
+              <span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : selectedImage ? "Image understanding ready" : "Backend API"}</span>
+              <div className="composer-buttons">
+                <input id="nexus-image-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => chooseImage(event.target.files?.[0])} />
+                <label className="attach-button" htmlFor="nexus-image-file" title="Upload image"><ImagePlus size={16} /><span>Image</span></label>
+                <input id="nexus-camera-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => chooseImage(event.target.files?.[0])} />
+                <label className="attach-button" htmlFor="nexus-camera-file" title="Capture with camera"><Camera size={16} /><span>Camera</span></label>
+                <button disabled={(!prompt.trim() && !selectedImage) || busy} onClick={() => { void send(); }}><ArrowUp size={18} /></button>
+              </div>
+            </div>
           </div>}
           {section === "Chat" && <p className="disclaimer">Use Shift + Enter for a new line · Markdown supported</p> }
         </div>
