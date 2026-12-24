@@ -48,18 +48,23 @@ export default function ProjectsPanel({ onOpen, onCreate }: Props) {
     if (file.size > 1_000_000) { setNotice("Import rejected: project file must be under 1 MB."); return; }
     try {
       const value = JSON.parse(await file.text());
-      if (!value || value.format !== "project-nexus-project" || value.version !== 1 || !Array.isArray(value.files) || value.files.length < 1 || value.files.length > 100) throw new Error("This is not a supported Nexus project export.");
-      let total = 0;
-      const files: ProjectFile[] = value.files.map((item: unknown) => {
-        if (!item || typeof item !== "object") throw new Error("The project contains an invalid file entry.");
-        const entry = item as Record<string, unknown>;
-        const languages = ["JavaScript", "TypeScript", "Python", "HTML", "CSS"];
-        if (typeof entry.name !== "string" || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,79}$/.test(entry.name) || entry.name.includes("..") ||
-            typeof entry.content !== "string" || typeof entry.language !== "string" || !languages.includes(entry.language)) throw new Error("The project contains an unsupported file.");
-        total += entry.content.length;
-        if (total > 500_000) throw new Error("The project source exceeds the 500,000 character limit.");
-        return { name: entry.name, content: entry.content, language: entry.language as ProjectFile["language"] };
-      });
+      if (!value || value.version !== 1) throw new Error("This is not a supported Nexus project export or backup.");
+      if (value.format === "project-nexus-backup") {
+        if (!Array.isArray(value.projects) || value.projects.length < 1 || value.projects.length > 100) throw new Error("A backup must contain between 1 and 100 projects.");
+        const prepared = value.projects.map((project: unknown) => {
+          if (!project || typeof project !== "object") throw new Error("The backup contains an invalid project.");
+          const entry = project as Record<string, unknown>;
+          return { name: typeof entry.name === "string" ? entry.name.slice(0, 48) : "Imported project", files: validateProjectFiles(entry.files) };
+        });
+        const imported = prepared.map(project => createProject(project.name, project.files));
+        setProjects(loadProjects());
+        setNotice(imported.length + " projects restored from backup. Opening the first project.");
+        setActiveProject(imported[0].id);
+        onOpen();
+        return;
+      }
+      if (value.format !== "project-nexus-project") throw new Error("This is not a supported Nexus project export.");
+      const files = validateProjectFiles(value.files);
       const imported = createProject(typeof value.name === "string" ? value.name.slice(0, 48) : "Imported project", files);
       setProjects(loadProjects());
       setNotice("Project imported. Opening it in Nexus Code.");
