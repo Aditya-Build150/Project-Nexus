@@ -57,25 +57,70 @@ function providerError(message, statusCode, code) {
   return error;
 }
 
-async function callGemini(contents, generationConfig = { maxOutputTokens: 2048, temperature: 0.7 }) {
+const GEMINI_MAX_ATTEMPTS = 3;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 18_000;
+
+function retryDelayMs(attempt, retryAfterHeader) {
+  if (retryAfterHeader) {
+    const seconds = Number(retryAfterHeader);
+    const dateDelay = Number.isFinite(seconds)
+      ? seconds * 1000
+      : Math.max(0, Date.parse(retryAfterHeader) - Date.now());
+    if (Number.isFinite(dateDelay) && dateDelay > 0) return Math.min(dateDelay, 3_000);
+  }
+  return Math.min(1_000 * (2 ** attempt), 3_000);
+}
+
+function isRetryableStatus(status) {
+  return status === 408 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+}
+
+export async function callGemini(contents, generationConfig = { maxOutputTokens: 2048, temperature: 0.7 }) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw providerError("AI provider is not configured. Add GEMINI_API_KEY to the backend environment.", 503, "AI_PROVIDER_NOT_CONFIGURED");
   }
+
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
-  const upstream = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({ contents, generationConfig }),
-    signal: AbortSignal.timeout(45_000)
-  });
-  const data = await upstream.json().catch(() => ({}));
-  if (!upstream.ok) {
-    throw providerError(data.error?.message || "The AI provider request failed.", upstream.status === 429 ? 429 : 502, upstream.status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_ERROR");
+  let lastError;
+
+  for (let attempt = 0; attempt < GEMINI_MAX_ATTEMPTS; attempt += 1) {
+    let retryAfter = null;
+    try {
+      const upstream = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({ contents, generationConfig }),
+        signal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS)
+      });
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        const retryable = isRetryableStatus(upstream.status);
+        lastError = providerError(
+          data.error?.message || "The AI provider request failed.",
+          upstream.status === 429 ? 429 : (upstream.status >= 500 ? 503 : 502),
+          upstream.status === 429 ? "AI_RATE_LIMITED" : retryable ? "AI_PROVIDER_BUSY" : "AI_PROVIDER_ERROR"
+        );
+        retryAfter = upstream.headers?.get?.("retry-after") || null;
+        if (!retryable || attempt === GEMINI_MAX_ATTEMPTS - 1) throw lastError;
+      } else {
+        const answer = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
+        if (!answer) throw providerError("The AI provider returned no text. Try again.", 502, "EMPTY_AI_RESPONSE");
+        return answer;
+      }
+    } catch (error) {
+      if (error === lastError) throw error;
+      lastError = error?.name === "TimeoutError" || error?.name === "AbortError"
+        ? providerError("The AI provider took too long to respond. Please retry.", 504, "AI_PROVIDER_TIMEOUT")
+        : providerError("Could not reach the AI provider. Please retry.", 503, "AI_PROVIDER_UNAVAILABLE");
+      if (attempt === GEMINI_MAX_ATTEMPTS - 1) throw lastError;
+    }
+
+    const delay = retryDelayMs(attempt, retryAfter);
+    await new Promise(resolve => setTimeout(resolve, delay));
   }
-  const answer = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
-  if (!answer) throw providerError("The AI provider returned no text. Try again.", 502, "EMPTY_AI_RESPONSE");
-  return answer;
+
+  throw lastError || providerError("The AI provider is temporarily unavailable. Please retry.", 503, "AI_PROVIDER_BUSY");
 }
 
 async function generateWithGemini(messages) {
