@@ -463,7 +463,8 @@ export function createNexusServer() {
           sendJson(response, 400, { error: { code: "INVALID_MESSAGES", message: validationError } });
           return;
         }
-        const liveContext = await retrieveLiveContext(body.messages);\n        const generated = await generateWithGemini(body.messages, body.timeZone, liveContext);
+        const liveContext = await retrieveLiveContext(body.messages);
+        const generated = await generateWithGemini(body.messages, body.timeZone, liveContext);
         sendJson(response, 200, { reply: generated.text, provider: "gemini", model: generated.model });
       } catch (error) {
         sendJson(response, error.statusCode || 500, {
