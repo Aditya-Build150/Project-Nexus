@@ -28,7 +28,11 @@ export default function ResearchPanel() {
       const response = await fetch(API_URL + "/api/news?q=" + encodeURIComponent(value), { signal: AbortSignal.timeout(25000) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error?.message || data.error || "Research sources are unavailable.");
-      setArticles(Array.isArray(data.articles) ? data.articles : []);
+      const safeArticles = Array.isArray(data.articles) ? data.articles.filter((article: Article) => {
+        try { const url = new URL(article.url); return url.protocol === "https:" || url.protocol === "http:"; }
+        catch { return false; }
+      }) : [];
+      setArticles(safeArticles);
       setSearchedFor(value);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not search research sources.");
