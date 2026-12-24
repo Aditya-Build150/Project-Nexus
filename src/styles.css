@@ -150,3 +150,26 @@
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .runtime-output p { margin: 0; color: var(--muted, #9aabbc); font-size: 12px; }
+
+
+/* Lesson-aware Academy tutor */
+.academy-tutor {
+  margin: 18px 0;
+  padding: 15px;
+  border: 1px solid rgba(105, 225, 235, .2);
+  border-radius: 12px;
+  background: rgba(5, 16, 28, .55);
+}
+.academy-tutor-heading { display: flex; align-items: center; gap: 10px; color: #bdf7f8; }
+.academy-tutor-heading div { display: grid; gap: 3px; }
+.academy-tutor-heading small { color: var(--muted, #9aabbc); font-size: 11px; }
+.academy-tutor-thread { display: grid; gap: 9px; margin: 13px 0; max-height: 320px; overflow: auto; }
+.academy-tutor-message { padding: 10px 12px; border-radius: 9px; background: rgba(255,255,255,.045); }
+.academy-tutor-message.user { border-left: 2px solid #70e8f1; }
+.academy-tutor-message.assistant { border-left: 2px solid #7d9eff; }
+.academy-tutor-message b { font-size: 11px; color: #bdf7f8; }
+.academy-tutor-message p { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
+.academy-tutor form { display: flex; gap: 8px; }
+.academy-tutor input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid rgba(145,180,205,.25); border-radius: 8px; background: rgba(0,0,0,.2); color: inherit; }
+.academy-tutor form button { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 8px; }
+@media (max-width: 560px) { .academy-tutor form { flex-direction: column; } .academy-tutor form button { justify-content: center; } }
