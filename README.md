@@ -10,7 +10,7 @@ The repository currently contains:
 - A React + TypeScript + Vite frontend and Node.js API backend.
 - Gemini-powered chat, image understanding, AI project generation, and a lesson-aware Academy tutor.
 - Code diagnostics and a restricted browser-side HTML/JavaScript runner. User code is not executed on the API server.
-- Projects saved in browser storage, with validated JSON import/export.
+- Projects saved in browser storage, with validated single-project JSON import/export and full-workspace backup/restore.
 - A Research workspace that searches recent GDELT news records with a Google News RSS fallback, or arXiv academic papers, and can draft a source-constrained brief.
 - Open-Meteo weather retrieval, an installable PWA manifest, and an offline app-shell service worker.
 - Automated backend tests and a frontend production build in GitHub Actions.
@@ -60,6 +60,6 @@ For a separately hosted frontend and backend, set the frontend build variable `V
 ## Known product boundaries
 
 - AI provider quotas and availability depend on the configured provider; the app does not promise unlimited free inference.
-- Project data remains in the current browser unless manually exported.
+- Project data remains in the current browser unless manually exported. Full-workspace JSON backup and restore are available; cloud sync and user accounts are not implemented.
 - The PWA caches its app shell after a successful visit; API and AI features still require an internet connection.
 - The browser runner blocks network access in its iframe but should only be used with code the user is prepared to review.
