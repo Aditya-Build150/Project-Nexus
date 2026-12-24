@@ -41,30 +41,38 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  async function send() {
+  async function send(retryExisting = false) {
     const value = prompt.trim();
-    if (!value || busy) return;
-    const nextMessages: Message[] = [...messages, { role: "user", content: value }];
-    setMessages(nextMessages);
-    setPrompt("");
+    if ((!value && !retryExisting) || busy) return;
+    const nextMessages: Message[] = retryExisting
+      ? messages
+      : [...messages, { role: "user", content: value }];
+    if (!retryExisting) {
+      setMessages(nextMessages);
+      setPrompt("");
+    }
     setError("");
     setBusy(true);
     try {
       const response = await fetch(API_URL + "/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nextMessages })
+        body: JSON.stringify({ messages: nextMessages }),
+        signal: AbortSignal.timeout(65_000)
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.error?.message || "Nexus could not complete the request.");
+        throw new Error(data.error?.message || `Nexus request failed (HTTP ${response.status}).`);
       }
       if (typeof data.reply !== "string" || !data.reply.trim()) {
         throw new Error("The API returned an empty response.");
       }
       setMessages(current => [...current, { role: "assistant", content: data.reply }]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not connect to the Nexus API.");
+      const message = err instanceof Error ? err.message : "Could not connect to the Nexus API.";
+      setError(message.includes("Timeout") || message.includes("timed out")
+        ? "Nexus took too long to respond. Your message is saved below; use Retry to try again."
+        : message);
     } finally {
       setBusy(false);
     }
@@ -121,7 +129,7 @@ export default function App() {
                 </article>
               ))}
               {busy && <article className="nexus"><b>Nexus</b><p>Thinking…</p></article>}
-              {error && <div className="apierror"><b>Connection issue</b><p>{error}</p></div>}
+              {error && <div className="apierror"><b>Connection issue</b><p>{error}</p><button type="button" onClick={() => send(true)} disabled={busy}>Retry message</button></div>}
             </div>
           )}
         </section>
