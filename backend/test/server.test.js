@@ -260,6 +260,7 @@ test("weather endpoint geocodes a city and returns current conditions", async ()
       assert.equal(body.temperatureC, 29);
       assert.equal(body.conditions, "Partly cloudy");
       assert.equal(body.source, "Open-Meteo");
+      assert.equal(body.sourceUrl, "https://open-meteo.com/");
     });
   } finally {
     globalThis.fetch = originalFetch;
