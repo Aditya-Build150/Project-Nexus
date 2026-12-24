@@ -309,6 +309,33 @@ test("news endpoint returns recent article links from the provider", async () =>
   }
 });
 
+test("news endpoint falls back to Google News RSS when GDELT is unavailable", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "api.gdeltproject.org") throw new Error("simulated GDELT timeout");
+    if (url.hostname === "news.google.com") {
+      return new Response(`<rss><channel><item><title>Fallback &amp; source test</title><link>https://news.google.com/rss/articles/example</link><pubDate>Thu, 24 Dec 2026 10:00:00 GMT</pubDate><source url="https://example.com">Example Publisher</source></item></channel></rss>`, {
+        status: 200, headers: { "Content-Type": "application/rss+xml" }
+      });
+    }
+    return originalFetch(input);
+  };
+  try {
+    await withServer(async base => {
+      const response = await fetch(base + "/api/news?q=technology");
+      const body = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(body.source, "Google News RSS fallback");
+      assert.equal(body.articles[0].title, "Fallback & source test");
+      assert.equal(body.articles[0].source, "Example Publisher");
+      assert.equal(body.articles[0].url, "https://news.google.com/rss/articles/example");
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("news endpoint requires a query", async () => {
   await withServer(async base => {
     const response = await fetch(base + "/api/news");
