@@ -4,7 +4,7 @@ import { createProject, setActiveProject, type ProjectFile } from "./project-sto
 
 type Props = { onOpen: () => void };
 type Pace = "Beginner" | "Guided" | "Challenge";
-type AcademyProgress = { level: Pace; step: number; completed: number[] };
+type AcademyProgress = { level: Pace; step: number; completed: number[]; quizPassed: number[] };
 
 const STORAGE_KEY = "nexus-academy-progress-v1";
 const lessons = [
@@ -27,7 +27,7 @@ const lessonFiles: ProjectFile[] = [
 ];
 
 function readProgress(): AcademyProgress {
-  const fallback: AcademyProgress = { level: "Guided", step: 0, completed: [] };
+  const fallback: AcademyProgress = { level: "Guided", step: 0, completed: [], quizPassed: [] };
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (!value || typeof value !== "object") return fallback;
@@ -42,7 +42,9 @@ function readProgress(): AcademyProgress {
         }
       }
     }
-    return { level, step, completed: [...new Set<number>(completed)] };
+    const rawQuizPassed: unknown = (value as Record<string, unknown>).quizPassed;
+    const quizPassed = Array.isArray(rawQuizPassed) ? rawQuizPassed.filter((item): item is number => typeof item === "number" && Number.isInteger(item) && item >= 0 && item < lessons.length) : [];
+    return { level, step, completed: [...new Set<number>(completed)], quizPassed: [...new Set<number>(quizPassed)] };
   } catch {
     return fallback;
   }
@@ -54,6 +56,8 @@ export default function AcademyPanel({ onOpen }: Props) {
   const [tutorBusy, setTutorBusy] = useState(false);
   const [tutorError, setTutorError] = useState("");
   const [tutorMessages, setTutorMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  const [quizSelection, setQuizSelection] = useState<number | null>(null);
+  const [quizFeedback, setQuizFeedback] = useState("");
   const { level, step, completed } = progress;
   const lesson = lessons[step];
 
@@ -99,12 +103,31 @@ export default function AcademyPanel({ onOpen }: Props) {
     }
   }
 
+  function checkQuiz() {
+    if (quizSelection === null) {
+      setQuizFeedback("Choose an answer before checking.");
+      return;
+    }
+    if (quizSelection === lesson.quiz.answer) {
+      setProgress(current => ({ ...current, quizPassed: current.quizPassed.includes(step) ? current.quizPassed : [...current.quizPassed, step] }));
+      setQuizFeedback("Correct. " + lesson.quiz.explanation);
+    } else {
+      setQuizFeedback("Not quite. Review the lesson hint and try again.");
+    }
+  }
+
   function markDone() {
+    if (!progress.quizPassed.includes(step)) {
+      setQuizFeedback("Pass the knowledge check before completing this lesson.");
+      return;
+    }
     setProgress(current => ({
       ...current,
       completed: current.completed.includes(step) ? current.completed : [...current.completed, step],
       step: step < lessons.length - 1 ? step + 1 : step
     }));
+    setQuizSelection(null);
+    setQuizFeedback("");
   }
 
   return <div className="feature-page">
