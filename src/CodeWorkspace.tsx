@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getActiveProjectId, loadProjects, saveProject } from "./project-store";
-import { AlertCircle, CheckCircle2, Download, Eye, FileCode2, Plus, RefreshCw, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, Eye, FileCode2, Plus, RefreshCw, Save, ShieldCheck, Trash2, Sparkles } from "lucide-react";
 
 type Language = "JavaScript" | "TypeScript" | "Python" | "HTML" | "CSS";
 type FileEntry = { name: string; language: Language; content: string };
@@ -10,6 +10,7 @@ type AnalysisResult = { ok: boolean; diagnostics?: CompilerDiagnostic[]; errorCo
 type ProjectResult = { ok: boolean; error?: string; executed?: boolean; checkedFiles?: number; skippedFiles?: number; diagnostics?: (CompilerDiagnostic & { fileName: string })[]; errorCount?: number; warningCount?: number; infoCount?: number; summary?: string };
 
 const STORAGE_KEY = "nexus-code-project-v1";
+const API_URL = import.meta.env.VITE_NEXUS_API_URL || "";
 const starters: Record<Language, string> = {
   JavaScript: 'function greet(name) {\n  console.log("Hello, " + name);\n}\n\ngreet("Nexus");\n',
   TypeScript: 'type User = { name: string };\n\nfunction greet(user: User): string {\n  return `Hello, ${user.name}`;\n}\n\nconsole.log(greet({ name: "Nexus" }));\n',
@@ -50,6 +51,9 @@ export default function CodeWorkspace() {
   const [analysisMessage, setAnalysisMessage] = useState("");
   const [projectResult, setProjectResult] = useState<ProjectResult | null>(null);
   const [projectCheckState, setProjectCheckState] = useState<"idle" | "checking" | "done" | "error">("idle");
+  const [aiHelp, setAiHelp] = useState("");
+  const [aiHelpError, setAiHelpError] = useState("");
+  const [aiHelpBusy, setAiHelpBusy] = useState(false);
   const activeFile = files.find(file => file.name === activeName) || files[0];
   const source = activeFile.content;
   const language = activeFile.language;
@@ -178,6 +182,31 @@ export default function CodeWorkspace() {
     }
   }
 
+  async function askCodeAssistant(mode: "explain" | "fix") {
+    if (aiHelpBusy) return;
+    setAiHelpBusy(true);
+    setAiHelp("");
+    setAiHelpError("");
+    const diagnosticText = compilerResult?.diagnostics?.map(item => `Line ${item.line}:${item.column} [${item.category}] ${item.message}`).join("\n") || findings.map(item => `Line ${item.line}: ${item.message}`).join("\n") || "No diagnostics available.";
+    const instruction = mode === "explain"
+      ? "Explain this file to a beginner. Describe its purpose, important parts, and how the flow works. Do not rewrite it."
+      : "Review this file and its diagnostics. Suggest the smallest safe fixes, explain why each is needed, and show focused replacement snippets. Do not claim you ran the code.";
+    try {
+      const response = await fetch(API_URL + "/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: instruction + "\n\nFile: " + activeFile.name + "\nLanguage: " + language + "\nDiagnostics:\n" + diagnosticText + "\n\nSource code:\n" + source.slice(0, 20000) }] })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data.reply !== "string" || !data.reply.trim()) throw new Error(data.error?.message || "The code assistant could not respond.");
+      setAiHelp(data.reply);
+    } catch (error) {
+      setAiHelpError(error instanceof Error ? error.message : "Could not reach the code assistant.");
+    } finally {
+      setAiHelpBusy(false);
+    }
+  }
+
   function updateSource(next: string) {
     setFiles(current => current.map(file => file.name === activeName ? { ...file, content: next } : file));
     setSaved(false);
@@ -270,7 +299,8 @@ export default function CodeWorkspace() {
         <div className="line-numbers" aria-hidden="true">{Array.from({ length: lines }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
         <textarea aria-label="Code editor" spellCheck={false} value={source} onChange={event => updateSource(event.target.value)} />
       </div>
-      <div className="editor-footer"><span>{lines} lines · {source.length} characters · {language}</span><button onClick={() => setShowChecks(value => !value)}>{showChecks ? "Hide checks" : "Show checks"}</button></div>
+      <div className="editor-footer"><span>{lines} lines · {source.length} characters · {language}</span><div><button onClick={() => askCodeAssistant("explain")} disabled={aiHelpBusy}><Sparkles size={13}/> Explain with AI</button><button onClick={() => askCodeAssistant("fix")} disabled={aiHelpBusy}><Sparkles size={13}/> Suggest fixes</button><button onClick={() => setShowChecks(value => !value)}>{showChecks ? "Hide checks" : "Show checks"}</button></div></div>
+      {(aiHelpBusy || aiHelp || aiHelpError) && <section className="diagnostics ai-code-help"><div className="diagnostics-title"><div><Sparkles size={16}/> Nexus Code assistant</div><span>{aiHelpBusy ? "Thinking…" : "Review suggestions before editing"}</span></div>{aiHelpError && <div className="analysis-message error">{aiHelpError}</div>}{aiHelp && <pre>{aiHelp}</pre>}</section>
       {showChecks && <section className="diagnostics">
         <div className="diagnostics-title"><div><CheckCircle2 size={16} /> Code diagnostics</div><span>{analysisState === "checking" ? "Checking…" : compilerResult ? (compilerResult.errorCount || 0) + " errors · " + (compilerResult.warningCount || 0) + " warnings" : findings.length + " quick findings"}</span></div>
         {analysisState === "error" && <div className="analysis-message error"><AlertCircle size={15} /> {analysisMessage}</div>}
