@@ -336,6 +336,41 @@ test("news endpoint falls back to Google News RSS when GDELT is unavailable", as
   }
 });
 
+test("academic endpoint returns parsed arXiv paper records", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "export.arxiv.org") {
+      return new Response("<feed xmlns=\\"http://www.w3.org/2005/Atom\\"><entry><id>https://arxiv.org/abs/2601.12345</id><title>AI &amp; Learning Systems</title><summary>A concise abstract about learning systems.</summary><published>2026-12-20T12:00:00Z</published><author><name>Example Author</name></author></entry></feed>", {
+        status: 200, headers: { "Content-Type": "application/atom+xml" }
+      });
+    }
+    return originalFetch(input);
+  };
+  try {
+    await withServer(async base => {
+      const response = await fetch(base + "/api/academic?q=learning");
+      const body = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(body.source, "arXiv API");
+      assert.equal(body.articles[0].title, "AI & Learning Systems");
+      assert.equal(body.articles[0].abstract, "A concise abstract about learning systems.");
+      assert.deepEqual(body.articles[0].authors, ["Example Author"]);
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("academic endpoint requires a query", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/academic");
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, "ACADEMIC_QUERY_REQUIRED");
+  });
+});
+
 test("news endpoint requires a query", async () => {
   await withServer(async base => {
     const response = await fetch(base + "/api/news");
