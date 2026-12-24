@@ -223,3 +223,19 @@
 .spin { animation: nexus-spin 1s linear infinite; }
 @keyframes nexus-spin { to { transform: rotate(360deg); } }
 @media(max-width:560px) { .research-search { flex-wrap:wrap; } .research-search input { flex-basis:calc(100% - 35px); } .research-search button { width:100%; } }
+
+
+.ai-code-help pre {
+  margin: 12px 0 0;
+  padding: 13px;
+  max-height: 420px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 9px;
+  background: rgba(0,0,0,.22);
+  color: #d7e9f5;
+  font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.editor-footer > div { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.editor-footer > div button { display: inline-flex; align-items: center; gap: 5px; }
