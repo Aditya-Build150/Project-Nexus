@@ -173,3 +173,66 @@ test("build endpoint rejects unsafe or malformed AI file names", async () => {
     else process.env.GEMINI_API_KEY = originalKey;
   }
 });
+
+test("health endpoint exposes accurate Project Nexus identity and capability flags", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/health");
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.product, "Project Nexus");
+    assert.equal(body.creator, "Aditya Anmol");
+    assert.equal(body.capabilities.liveResearch, false);
+    assert.equal(body.capabilities.isolatedExecution, false);
+  });
+});
+
+test("time endpoint returns the requested timezone and a valid timestamp", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/time?timezone=Asia%2FKolkata");
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.timeZone, "Asia/Kolkata");
+    assert.ok(Number.isFinite(Date.parse(body.iso)));
+    assert.match(body.formatted, /2026|2027/);
+  });
+});
+
+test("time endpoint safely falls back for an invalid timezone", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/time?timezone=Not%2FAZone");
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.timeZone, "Asia/Kolkata");
+  });
+});
+
+test("chat request sends product identity and live capability limits as system instructions", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-key";
+  let captured;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).startsWith("https://generativelanguage.googleapis.com/")) {
+      captured = JSON.parse(init.body);
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Aditya Anmol created Project Nexus." }] } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return originalFetch(input, init);
+  };
+  try {
+    await withServer(async base => {
+      const response = await fetch(base + "/api/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: "Who created Nexus?" }], timeZone: "Asia/Kolkata" })
+      });
+      assert.equal(response.status, 200);
+      assert.match(captured.systemInstruction.parts[0].text, /created by Aditya Anmol/);
+      assert.match(captured.systemInstruction.parts[0].text, /does not currently perform live web search/);
+      assert.match(captured.systemInstruction.parts[0].text, /Asia\\/Kolkata/);
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+  }
+});
