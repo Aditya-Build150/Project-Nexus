@@ -57,7 +57,7 @@ export default function App() {
       const response = await fetch(API_URL + "/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nextMessages }),
+        body: JSON.stringify({ messages: nextMessages, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata" }),
         signal: AbortSignal.timeout(65_000)
       });
       const data = await response.json().catch(() => ({}));
