@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, Code2 } from "lucide-react";
+import { Bot, CheckCircle2, ChevronRight, Code2, Send } from "lucide-react";
 import { createProject, setActiveProject, type ProjectFile } from "./project-store";
 
 type Props = { onOpen: () => void };
@@ -45,6 +45,10 @@ function readProgress(): AcademyProgress {
 
 export default function AcademyPanel({ onOpen }: Props) {
   const [progress, setProgress] = useState<AcademyProgress>(readProgress);
+  const [tutorInput, setTutorInput] = useState("");
+  const [tutorBusy, setTutorBusy] = useState(false);
+  const [tutorError, setTutorError] = useState("");
+  const [tutorMessages, setTutorMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
   const { level, step, completed } = progress;
   const lesson = lessons[step];
 
@@ -60,6 +64,34 @@ export default function AcademyPanel({ onOpen }: Props) {
     const project = createProject("Academy - My first website", lessonFiles);
     setActiveProject(project.id);
     onOpen();
+  }
+
+  async function askTutor(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const question = tutorInput.trim();
+    if (!question || tutorBusy) return;
+    const context = "You are Nexus Academy, a patient programming tutor. Teach step by step, ask guiding questions when useful, explain errors clearly, and do not claim code was executed unless a runtime result is provided. Current lesson: " + lesson.title + ". Goal: " + lesson.goal + ". Task: " + lesson.task + ".";
+    const next = [...tutorMessages, { role: "user" as const, content: question }];
+    setTutorMessages(next);
+    setTutorInput("");
+    setTutorBusy(true);
+    setTutorError("");
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: context }, ...next], timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata" })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data.reply !== "string" || !data.reply.trim()) {
+        throw new Error(data.error?.message || "The Academy tutor could not respond.");
+      }
+      setTutorMessages(current => [...current, { role: "assistant", content: data.reply }]);
+    } catch (error) {
+      setTutorError(error instanceof Error ? error.message : "Could not reach the Academy tutor.");
+    } finally {
+      setTutorBusy(false);
+    }
   }
 
   function markDone() {
@@ -95,12 +127,18 @@ export default function AcademyPanel({ onOpen }: Props) {
         {level !== "Challenge" && <div className="lesson-task"><b>{level === "Beginner" ? "Step-by-step hint" : "Hint"}</b><p>{lesson.hint}</p></div>}
         {level !== "Challenge" && <div className="lesson-task"><b>What to remember</b><p>{lesson.check}</p></div>}
         {level === "Challenge" && <small className="lesson-level">Challenge mode: try the task without hints, then use the checks in Nexus Code to review your work.</small>}
+        <section className="academy-tutor">
+          <div className="academy-tutor-heading"><Bot size={17}/><div><b>Ask the AI tutor</b><small>Questions are answered using this lesson as context.</small></div></div>
+          {tutorMessages.length > 0 && <div className="academy-tutor-thread">{tutorMessages.map((message,index)=><div className={message.role === "assistant" ? "academy-tutor-message assistant" : "academy-tutor-message user"} key={index}><b>{message.role === "assistant" ? "Nexus" : "You"}</b><p>{message.content}</p></div>)}</div>}
+          {tutorError && <p className="apierror">{tutorError}</p>}
+          <form onSubmit={askTutor}><input value={tutorInput} onChange={event => setTutorInput(event.target.value)} maxLength={1200} placeholder="Ask about this lesson…" aria-label="Ask the Academy tutor" /><button type="submit" disabled={!tutorInput.trim() || tutorBusy}><Send size={14}/>{tutorBusy ? "Thinking…" : "Ask"}</button></form>
+        </section>
         <div className="lesson-controls">
           <button onClick={() => setProgress(current => ({ ...current, step: Math.max(0, current.step - 1) }))} disabled={step === 0}>Previous</button>
           <button className="primary-action" onClick={markDone}>{completed.includes(step) ? (step === lessons.length - 1 ? "Completed" : "Continue") : "Mark complete"} <ChevronRight size={15}/></button>
         </div>
         <button className="academy-code" onClick={startProject}><Code2 size={15}/> Create the lesson project in Code</button>
-        <small className="lesson-level">Selected pace: {level}. Progress is stored locally on this device; live AI tutoring is not connected yet.</small>
+        <small className="lesson-level">Selected pace: {level}. Lesson progress is stored locally on this device. AI tutoring requires the configured server-side provider.</small>
       </article>
     </div>
   </div>;
