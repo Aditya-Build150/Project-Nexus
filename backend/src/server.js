@@ -175,7 +175,7 @@ const WEATHER_CODES = {
 
 function cleanSearchText(value, maxLength = 120) {
   return typeof value === "string"
-    ? value.replace(/[^A-Za-z0-9\\s,'-]/g, " ").replace(/\\s+/g, " ").trim().slice(0, maxLength)
+    ? value.replace(/[^A-Za-z0-9\s,'-]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength)
     : "";
 }
 
