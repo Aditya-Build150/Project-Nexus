@@ -15,7 +15,7 @@ The repository currently contains:
 - Open-Meteo weather retrieval, an installable PWA manifest, and an offline app-shell service worker.
 - Automated backend tests and a frontend production build in GitHub Actions.
 
-AI features require a valid server-side provider key and remain subject to provider quotas. The browser runner is not a server-side sandbox, supports browser HTML/JavaScript rather than Python, and should not be treated as a guarantee against every hostile program. Research currently searches up to eight recent news records from the previous 24 hours; it is not a full web crawler or academic-paper database. Projects remain local unless manually exported and imported.
+AI features require a valid server-side provider key and remain subject to provider quotas. The browser runner executes HTML/JavaScript in a restricted iframe with optional runtime assertions; it does not support Python and is not a server-side sandbox. Research searches up to eight recent news records or arXiv paper records; it is not a full web crawler or comprehensive academic index. Projects remain local unless manually exported and imported.
 
 ## Run locally
 
@@ -45,7 +45,7 @@ For a separately hosted frontend and backend, set the frontend build variable `V
 
 - Build and test in small, verifiable milestones.
 - Keep the AI provider replaceable behind a backend adapter.
-- Do not execute user code on the API server. Code execution will require a separately isolated sandbox with resource and network limits.
+- Do not execute user code on the API server. Do not execute user code on the API server. Browser execution is limited to a sandboxed iframe with network access blocked; it is not a hardened remote execution service.
 - Treat AI code review as assistance, not proof that a program is correct.
 
 ## Roadmap status
@@ -55,7 +55,7 @@ For a separately hosted frontend and backend, set the frontend build variable `V
 3. **Execution and code assistance — partial:** HTML/JavaScript can run in a restricted browser iframe with console output and named JavaScript runtime assertions; AI explain/fix suggestions are available. This is not a server-side sandbox and does not support Python execution or one-click fix/retest.
 4. **Nexus Academy — partial:** guided lessons, saved progress, and a lesson-aware AI tutor are available. A ten-lesson programming curriculum with saved quiz passes and lesson completion checks is now available; larger course tracks remain future work.
 5. **Build and Projects — partial:** AI starter generation, browser preview, local save/reopen, and validated JSON import/export are available. Automatic accounts and cloud sync are not implemented.
-6. **Research and desktop — partial:** recent GDELT source search with a Google News RSS fallback, source-constrained AI briefs, and an installable PWA shell are available. Academic search, general full-web research, autonomous agents, and native desktop packaging remain future work.
+6. **Research and desktop — partial:** recent GDELT source search with a Google News RSS fallback, arXiv paper search, source-constrained AI briefs, and an installable PWA shell are available. General full-web research, autonomous agents, and native desktop packaging remain future work.
 
 ## Known product boundaries
 
