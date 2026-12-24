@@ -48,11 +48,18 @@ For a separately hosted frontend and backend, set the frontend build variable `V
 - Do not execute user code on the API server. Code execution will require a separately isolated sandbox with resource and network limits.
 - Treat AI code review as assistance, not proof that a program is correct.
 
-## Planned milestones
+## Roadmap status
 
-1. Stable app foundation and API health visibility.
-2. Code editor and automatic diagnostics.
-3. Isolated code execution, tests, and explain/fix/retest workflow.
-4. Guided project-based learning in Nexus Academy.
-5. Project generation, preview, save, reopen, and export.
-6. Research workflows and desktop packaging.
+1. **Foundation — complete:** app shell, backend API, provider adapter, health visibility, and CI.
+2. **Code editor and diagnostics — complete:** multi-file editing, automatic diagnostics, and full-project static checks.
+3. **Execution and code assistance — partial:** HTML/JavaScript can run in a restricted browser iframe with console output; AI explain/fix suggestions are available. This is not a server-side sandbox, does not support Python execution, and does not yet provide automated runtime assertions or one-click fix/retest.
+4. **Nexus Academy — partial:** guided lessons, saved progress, and a lesson-aware AI tutor are available. A larger interactive course catalogue and assessment system remain future work.
+5. **Build and Projects — partial:** AI starter generation, browser preview, local save/reopen, and validated JSON import/export are available. Automatic accounts and cloud sync are not implemented.
+6. **Research and desktop — partial:** recent GDELT source search, source-constrained AI briefs, and an installable PWA shell are available. Academic search, general full-web research, autonomous agents, and native desktop packaging remain future work.
+
+## Known product boundaries
+
+- AI provider quotas and availability depend on the configured provider; the app does not promise unlimited free inference.
+- Project data remains in the current browser unless manually exported.
+- The PWA caches its app shell after a successful visit; API and AI features still require an internet connection.
+- The browser runner blocks network access in its iframe but should only be used with code the user is prepared to review.
