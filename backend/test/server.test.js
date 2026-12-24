@@ -236,3 +236,115 @@ test("chat request sends product identity and live capability limits as system i
     else process.env.GEMINI_API_KEY = originalKey;
   }
 });
+
+
+test("weather endpoint geocodes a city and returns current conditions", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "geocoding-api.open-meteo.com") {
+      return new Response(JSON.stringify({ results: [{ name: "Mumbai", admin1: "Maharashtra", country: "India", latitude: 19.07, longitude: 72.87, timezone: "Asia/Kolkata" }] }), { status: 200 });
+    }
+    if (url.hostname === "api.open-meteo.com") {
+      return new Response(JSON.stringify({ timezone: "Asia/Kolkata", current: { time: "2026-12-24T13:00", temperature_2m: 29, apparent_temperature: 32, relative_humidity_2m: 70, precipitation: 0, weather_code: 2, wind_speed_10m: 12 } }), { status: 200 });
+    }
+    return originalFetch(input);
+  };
+  try {
+    await withServer(async base => {
+      const response = await fetch(base + "/api/weather?city=Mumbai");
+      const body = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(body.city, "Mumbai");
+      assert.equal(body.country, "India");
+      assert.equal(body.temperatureC, 29);
+      assert.equal(body.conditions, "Partly cloudy");
+      assert.equal(body.source, "Open-Meteo");
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("weather endpoint requires a city", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/weather");
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, "CITY_REQUIRED");
+  });
+});
+
+test("news endpoint returns recent article links from the provider", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "api.gdeltproject.org") {
+      assert.equal(url.searchParams.get("mode"), "artlist");
+      assert.equal(url.searchParams.get("timespan"), "1day");
+      return new Response(JSON.stringify({ articles: [
+        { title: "Mumbai civic update", url: "https://news.example/mumbai", domain: "news.example", seendate: "20261224T070000Z", language: "English" }
+      ] }), { status: 200 });
+    }
+    return originalFetch(input);
+  };
+  try {
+    await withServer(async base => {
+      const response = await fetch(base + "/api/news?q=Mumbai");
+      const body = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(body.query, "Mumbai");
+      assert.equal(body.articles.length, 1);
+      assert.equal(body.articles[0].title, "Mumbai civic update");
+      assert.equal(body.articles[0].url, "https://news.example/mumbai");
+      assert.equal(body.source, "GDELT");
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("news endpoint requires a query", async () => {
+  await withServer(async base => {
+    const response = await fetch(base + "/api/news");
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, "NEWS_QUERY_REQUIRED");
+  });
+});
+
+test("chat detects Mumbai news requests and injects retrieved article context", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-key";
+  let captured;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.hostname === "api.gdeltproject.org") {
+      assert.match(url.searchParams.get("query"), /Mumbai/i);
+      return new Response(JSON.stringify({ articles: [
+        { title: "Mumbai local news item", url: "https://news.example/item", domain: "news.example", seendate: "20261224T070000Z" }
+      ] }), { status: 200 });
+    }
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      captured = JSON.parse(init.body);
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "I found a recent Mumbai article." }] } }] }), { status: 200 });
+    }
+    return originalFetch(input, init);
+  };
+  try {
+    await withServer(async base => {
+      const response = await fetch(base + "/api/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: "What is the latest news of Mumbai?" }], timeZone: "Asia/Kolkata" })
+      });
+      assert.equal(response.status, 200);
+      assert.match(captured.systemInstruction.parts[0].text, /Mumbai local news item/);
+      assert.match(captured.systemInstruction.parts[0].text, /https:\\/\\/news.example\\/item/);
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+  }
+});
