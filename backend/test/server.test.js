@@ -21,6 +21,7 @@ test("health endpoint reports API status", async () => {
     assert.equal(body.ok, true);
     assert.equal(body.service, "nexus-api");
     assert.ok(["gemini", "not_configured"].includes(body.aiProvider));
+    assert.equal(body.capabilities.academicResearch, true);
   });
 });
 
