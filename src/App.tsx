@@ -4,6 +4,7 @@ import ProjectsPanel from "./ProjectsPanel";
 import BuildPanel from "./BuildPanel";
 import AcademyPanel from "./AcademyPanel";
 import MarkdownMessage from "./MarkdownMessage";
+import CameraCapture from "./CameraCapture";
 import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
@@ -24,6 +25,7 @@ export default function App() {
   const [section, setSection] = useState<Section>("Chat");
   const [prompt, setPrompt] = useState("");
   const [selectedImage, setSelectedImage] = useState<AttachedImage | null>(null);
+  const [showCamera, setShowCamera] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
@@ -88,29 +90,50 @@ export default function App() {
     }
   }
 
-  function chooseImage(file?: File) {
+  async function chooseImage(file?: File) {
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setError("Choose a JPEG, PNG, or WebP image.");
       return;
     }
-    if (file.size > 3 * 1024 * 1024) {
-      setError("Images must be 3 MB or smaller.");
-      return;
+    try {
+      let uploadFile = file;
+      if (file.size > 2.8 * 1024 * 1024) {
+        const bitmap = await createImageBitmap(file);
+        const maxDimension = 2560;
+        const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Image processing is not available in this browser.");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        let blob: Blob | null = null;
+        for (const quality of [0.94, 0.9, 0.86, 0.82, 0.78]) {
+          blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+          if (blob && blob.size <= 2.8 * 1024 * 1024) break;
+        }
+        if (!blob || blob.size > 2.8 * 1024 * 1024) throw new Error("This image is too large to upload. Choose a smaller image.");
+        uploadFile = new File([blob], file.name.replace(/\\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        const data = dataUrl.includes(",") ? dataUrl.split(",")[1] : "";
+        if (!data) { setError("The image could not be read. Try selecting it again."); return; }
+        setSelectedImage({ name: uploadFile.name || "image", mimeType: uploadFile.type, data, dataUrl });
+        setError("");
+      };
+      reader.onerror = () => setError("The image could not be read. Try another image.");
+      reader.readAsDataURL(uploadFile);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The image could not be processed.");
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result || "");
-      const data = dataUrl.includes(",") ? dataUrl.split(",")[1] : "";
-      if (!data) { setError("The image could not be read. Try selecting it again."); return; }
-      setSelectedImage({ name: file.name || "camera-image", mimeType: file.type, data, dataUrl });
-      setError("");
-    };
-    reader.onerror = () => setError("The image could not be read. Try another image.");
-    reader.readAsDataURL(file);
   }
 
   function newConversation() {
+    setShowCamera(false);
     setSelectedImage(null);
     setSection("Chat");
     setMessages([]);
@@ -176,12 +199,13 @@ export default function App() {
                 <input id="nexus-image-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => chooseImage(event.target.files?.[0])} />
                 <label className="attach-button" htmlFor="nexus-image-file" title="Upload image"><ImagePlus size={16} /><span>Image</span></label>
                 <input id="nexus-camera-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => chooseImage(event.target.files?.[0])} />
-                <label className="attach-button" htmlFor="nexus-camera-file" title="Capture with camera"><Camera size={16} /><span>Camera</span></label>
+                <button type="button" className="attach-button" onClick={() => setShowCamera(true)} title="Open high-resolution camera"><Camera size={16} /><span>Camera</span></button>
                 <button disabled={(!prompt.trim() && !selectedImage) || busy} onClick={() => { void send(); }}><ArrowUp size={18} /></button>
               </div>
             </div>
           </div>}
           {section === "Chat" && <p className="disclaimer">Use Shift + Enter for a new line · Markdown supported</p> }
+          {showCamera && <CameraCapture onCapture={file => { void chooseImage(file); }} onClose={() => setShowCamera(false)} />}
         </div>
       </main>
     </div>
