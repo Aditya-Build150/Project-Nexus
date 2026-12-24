@@ -132,10 +132,10 @@ export default function CodeWorkspace() {
     } else {
       documentHtml = "<!doctype html><html><head>" + additions + "</head><body>" + documentHtml + "</body></html>";
     }
-    if (scripts) {
-      const safeRuntimeTests = runtimeTests.replace(/<\\/script/gi, "<\\\\/script");
+    if (scripts || runtimeTests.trim()) {
+      const safeRuntimeTests = runtimeTests.replace(/<\/script/gi, "<\\/script");
       const testTag = safeRuntimeTests.trim() ? "<script>" + safeRuntimeTests + "</script>" : "";
-      const scriptTag = "<script>" + scripts + "</script>" + testTag;
+      const scriptTag = (scripts ? "<script>" + scripts + "</script>" : "") + testTag;
       if (/<\/body>/i.test(documentHtml)) {
         documentHtml = documentHtml.replace(/<\/body>/i, scriptTag + "</body>");
       } else if (/<\/html>/i.test(documentHtml)) {
