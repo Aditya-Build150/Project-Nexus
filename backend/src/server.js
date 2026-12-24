@@ -3,8 +3,8 @@ import { analyzeSource, analyzeProject } from "./code-analyzer.js";
 
 const PORT = Number(process.env.PORT || 8787);
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "http://localhost:5173";
-const MAX_BODY_BYTES = 6_000_000;
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_BODY_BYTES = 4_400_000;
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const MAX_MESSAGES = 30;
 const MAX_MESSAGE_CHARS = 20_000;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
