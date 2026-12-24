@@ -290,13 +290,13 @@ async function getAcademicPapers(query) {
       .map(author => decodeXml(author[1])).slice(0, 5);
     return {
       title: readTag(entry, "title").replace(/\s+/g, " ").slice(0, 300),
-      url: readTag(entry, "id"),
+      url: readTag(entry, "id").replace(/^http:/i, "https:"),
       source: "arXiv",
       publishedAt: readTag(entry, "published"),
       abstract: readTag(entry, "summary").replace(/\s+/g, " ").slice(0, 1800),
       authors
     };
-  }).filter(paper => paper.title && /^https:\/\/arxiv\.org\//i.test(paper.url));
+  }).filter(paper => paper.title && /^https?:\/\/arxiv\.org\//i.test(paper.url));
   return { query: cleanQuery, retrievedAt: new Date().toISOString(), articles: papers, source: "arXiv API" };
 }
 
