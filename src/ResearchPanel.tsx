@@ -9,6 +9,7 @@ export default function ResearchPanel() {
   const [query, setQuery] = useState("");
   const [articles, setArticles] = useState<Article[]>([]);
   const [searchedFor, setSearchedFor] = useState("");
+  const [provider, setProvider] = useState("");
   const [summary, setSummary] = useState("");
   const [busy, setBusy] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
@@ -33,6 +34,7 @@ export default function ResearchPanel() {
         catch { return false; }
       }) : [];
       setArticles(safeArticles);
+      setProvider(typeof data.source === "string" ? data.source : "News sources");
       setSearchedFor(value);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not search research sources.");
@@ -76,9 +78,9 @@ export default function ResearchPanel() {
       <input value={query} onChange={event => setQuery(event.target.value)} maxLength={120} placeholder="Search a topic, technology or current event…" aria-label="Research topic"/>
       <button type="submit" disabled={!query.trim() || busy}>{busy ? <LoaderCircle size={16} className="spin"/> : <Search size={16}/>} {busy ? "Searching…" : "Search"}</button>
     </form>
-    <p className="research-disclosure">Source search currently uses GDELT news records from the previous 24 hours (up to 8 articles). It is not a full web crawler or academic-paper database.</p>
+    <p className="research-disclosure">Search uses GDELT recent-news records, with Google News RSS as a fallback if GDELT times out (up to 8 articles). It is not a full web crawler or academic-paper database.</p>
     {error && <div className="apierror"><b>Search failed</b><p>{error}</p></div>}
-    {searchedFor && !busy && <div className="research-results-heading"><b>Sources for “{searchedFor}”</b><span>{articles.length} results</span></div>}
+    {searchedFor && !busy && <div className="research-results-heading"><b>Sources for “{searchedFor}”</b><span>{articles.length} results · {provider}</span></div>}
     {articles.length > 0 && <div className="research-results">
       {articles.map((article,index)=><article className="research-source" key={article.url}>
         <div className="research-source-number">{index+1}</div>
