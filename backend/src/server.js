@@ -175,7 +175,7 @@ const WEATHER_CODES = {
 
 function cleanSearchText(value, maxLength = 120) {
   return typeof value === "string"
-    ? value.replace(/[^\\p{L}\\p{N}\\s,'-]/gu, " ").replace(/\\s+/g, " ").trim().slice(0, maxLength)
+    ? value.replace(/[^A-Za-z0-9\\s,'-]/g, " ").replace(/\\s+/g, " ").trim().slice(0, maxLength)
     : "";
 }
 
@@ -231,14 +231,14 @@ async function getNews(query) {
 
 function detectLiveRequest(messages) {
   const latest = [...messages].reverse().find(message => message.role === "user")?.content || "";
-  if (/\\b(weather|temperature|forecast|rainfall|humidity)\\b/i.test(latest)) {
-    const match = latest.match(/\\b(?:in|for|at)\\s+([\\p{L}][\\p{L}\\s,'-]{1,70})/iu);
+  if (/\b(weather|temperature|forecast|rainfall|humidity)\b/i.test(latest)) {
+    const match = latest.match(/\b(?:in|for|at)\s+([A-Za-z][A-Za-z\s,'-]{1,70})/i);
     return { type: "weather", city: match ? cleanSearchText(match[1], 80) : "" };
   }
-  if (/\\b(latest|recent|breaking|today)\\b.*\\b(news|headlines?)\\b|\\b(news|headlines?)\\b.*\\b(latest|recent|today)\\b/i.test(latest)) {
+  if (/\b(latest|recent|breaking|today)\b.*\b(news|headlines?)\b|\b(news|headlines?)\b.*\b(latest|recent|today)\b/i.test(latest)) {
     const query = latest
-      .replace(/\\b(what is|what are|show me|tell me|give me|latest|recent|breaking|today'?s?|news|headlines?|in|of|for|about|the)\\b/gi, " ")
-      .replace(/\\s+/g, " ").trim() || "India";
+      .replace(/\b(what is|what are|show me|tell me|give me|latest|recent|breaking|today'?s?|news|headlines?|in|of|for|about|the)\b/gi, " ")
+      .replace(/\s+/g, " ").trim() || "India";
     return { type: "news", query: cleanSearchText(query, 120) };
   }
   return null;
@@ -263,7 +263,7 @@ function buildNexusSystemInstruction(timeContext, liveContext = null) {
   return [
     "You are Nexus, the AI assistant inside Project Nexus, an independent AI workspace project.",
     "PRODUCT IDENTITY: Project Nexus was created by Aditya Anmol. Its founder/creator is Aditya Anmol. It is not Google Nexus, Nexus Mods, or a Google product. If asked who created or founded this Project Nexus, answer Aditya Anmol. Do not invent a company, founding date, team, or corporate affiliation.",
-    "CURRENT PRODUCT STATUS: The web app currently has Nexus Chat connected to a Gemini backend; Nexus Code provides static diagnostics and project checks; Nexus Build can generate starter project files; Nexus Projects stores user projects in the browser; Nexus Academy provides guided learning content. Research is a placeholder and does not currently perform live web search. Desktop packaging, isolated code execution, autonomous agents, and live research are not currently available unless a tool explicitly confirms otherwise.",
+    "CURRENT PRODUCT STATUS: The web app currently has Nexus Chat connected to a Gemini backend; Nexus Code provides static diagnostics and project checks; Nexus Build can generate starter project files; Nexus Projects stores user projects in the browser; Nexus Academy provides guided learning content. Nexus can retrieve current weather through Open-Meteo and recent news articles through GDELT when a request is detected. Desktop packaging, isolated code execution, and autonomous agents are not currently available unless a tool explicitly confirms otherwise.",
     "CAPABILITY HONESTY: Never claim to have opened files, run code, tested a program, searched the live web, deployed a project, sent messages, or performed external actions unless the current request actually invoked a tool that completed that action. Static analysis is not execution and does not prove correctness. Clearly label suggestions and generated code as such.",
     "CURRENT TIME: The user's browser timezone is " + timeContext.timeZone + ". Current date and time in that timezone: " + timeContext.formatted + ". UTC timestamp: " + timeContext.iso + ". Use this supplied clock context for questions about today, dates, or local time. If asked about another location, calculate only if reliable timezone knowledge is available; otherwise say what is missing.",
     "LIVE DATA: When a LIVE DATA RESULT is supplied below, use it as retrieved source data, state its retrieval time, and link the provided article URLs where relevant. Do not invent missing details. If the result contains an error or asks for a location, explain that and ask a concise follow-up. News coverage may be incomplete or duplicated; describe it as articles found, not as a complete account.",
