@@ -198,7 +198,6 @@ export default function App() {
               <div className="composer-buttons">
                 <input id="nexus-image-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => chooseImage(event.target.files?.[0])} />
                 <label className="attach-button" htmlFor="nexus-image-file" title="Upload image"><ImagePlus size={16} /><span>Image</span></label>
-                <input id="nexus-camera-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => chooseImage(event.target.files?.[0])} />
                 <button type="button" className="attach-button" onClick={() => setShowCamera(true)} title="Open high-resolution camera"><Camera size={16} /><span>Camera</span></button>
                 <button disabled={(!prompt.trim() && !selectedImage) || busy} onClick={() => { void send(); }}><ArrowUp size={18} /></button>
               </div>
