@@ -211,6 +211,38 @@ async function getWeather(city) {
   };
 }
 
+function decodeXml(value) {
+  return value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+    .trim();
+}
+
+async function getGoogleNewsFallback(query) {
+  const rssUrl = new URL("https://news.google.com/rss/search");
+  rssUrl.search = new URLSearchParams({ q: query, hl: "en-IN", gl: "IN", ceid: "IN:en" });
+  const response = await fetch(rssUrl, {
+    headers: { "Accept": "application/rss+xml, application/xml, text/xml" },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw providerError("The fallback news source is unavailable.", 502, "NEWS_FALLBACK_UNAVAILABLE");
+  const xml = await response.text();
+  const readTag = (item, tag) => decodeXml(item.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"))?.[1] || "");
+  const articles = [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].slice(0, 8).map(match => {
+    const item = match[1];
+    return {
+      title: readTag(item, "title").slice(0, 300),
+      url: readTag(item, "link"),
+      source: readTag(item, "source") || "Google News",
+      publishedAt: readTag(item, "pubDate"),
+      language: "English"
+    };
+  }).filter(article => article.title && /^https?:\\/\\//i.test(article.url));
+  return { query, retrievedAt: new Date().toISOString(), articles, source: "Google News RSS fallback" };
+}
+
 async function getNews(query) {
   const cleanQuery = cleanSearchText(query, 120);
   if (!cleanQuery) throw providerError("Enter a topic or location to search for news.", 400, "NEWS_QUERY_REQUIRED");
@@ -219,15 +251,19 @@ async function getNews(query) {
     query: cleanQuery, mode: "artlist", format: "json",
     timespan: "1day", sort: "datedesc", maxrecords: "8"
   });
-  const data = await fetchJson(newsUrl);
-  const articles = Array.isArray(data.articles) ? data.articles.slice(0, 8).map(article => ({
-    title: String(article.title || "").slice(0, 300),
-    url: article.url || null,
-    source: article.domain || null,
-    publishedAt: article.seendate || null,
-    language: article.language || null
-  })).filter(article => article.title && article.url) : [];
-  return { query: cleanQuery, retrievedAt: new Date().toISOString(), articles, source: "GDELT" };
+  try {
+    const data = await fetchJson(newsUrl);
+    const articles = Array.isArray(data.articles) ? data.articles.slice(0, 8).map(article => ({
+      title: String(article.title || "").slice(0, 300),
+      url: article.url || null,
+      source: article.domain || null,
+      publishedAt: article.seendate || null,
+      language: article.language || null
+    })).filter(article => article.title && article.url) : [];
+    return { query: cleanQuery, retrievedAt: new Date().toISOString(), articles, source: "GDELT" };
+  } catch {
+    return getGoogleNewsFallback(cleanQuery);
+  }
 }
 
 function detectLiveRequest(messages) {
