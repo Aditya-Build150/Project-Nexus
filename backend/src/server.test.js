@@ -23,8 +23,33 @@ test("Gemini retries a temporary 503 and returns the successful answer", async (
 
   try {
     const answer = await callGemini([{ role: "user", parts: [{ text: "Hello" }] }]);
-    assert.equal(answer, "Hello from Gemini");
+    assert.equal(answer.text, "Hello from Gemini");
+    assert.equal(answer.model, "gemini-3.8-flash");
     assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+  }
+});
+
+test("Gemini switches to the Flash-Lite fallback after primary model overload", async () => {
+  process.env.GEMINI_API_KEY = "test-key";
+  const requestedModels = [];
+  globalThis.fetch = async url => {
+    requestedModels.push(String(url));
+    if (requestedModels.length <= 2) {
+      return response(503, { error: { message: "Primary model overloaded" } }, { "retry-after": "0" });
+    }
+    return response(200, { candidates: [{ content: { parts: [{ text: "Fallback answer" }] } }] });
+  };
+
+  try {
+    const result = await callGemini([{ role: "user", parts: [{ text: "Hello" }] }]);
+    assert.equal(result.text, "Fallback answer");
+    assert.equal(result.model, "gemini-3.5-flash-lite");
+    assert.equal(requestedModels.length, 3);
+    assert.match(requestedModels[2], /gemini-3\.5-flash-lite/);
   } finally {
     globalThis.fetch = originalFetch;
     if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
