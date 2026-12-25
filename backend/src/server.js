@@ -566,7 +566,7 @@ export function createNexusServer() {
           return;
         }
         const generated = await generateVisionResponse(body.messages, body.timeZone, body.image);
-        sendJson(response, 200, { reply: generated.text, provider: "gemini", model: generated.model, imageUnderstanding: true });
+        sendJson(response, 200, { reply: generated.text, provider: "ollama", model: generated.model, imageUnderstanding: true });
       } catch (error) {
         sendJson(response, error.statusCode || 500, {
           error: { code: error.code || "VISION_FAILED", message: error.message || "The image could not be analyzed." }
@@ -585,7 +585,7 @@ export function createNexusServer() {
         }
         const liveContext = await retrieveLiveContext(body.messages);
         const generated = await generateWithNexusModel(body.messages, body.timeZone, liveContext);
-        sendJson(response, 200, { reply: generated.text, provider: "gemini", model: generated.model });
+        sendJson(response, 200, { reply: generated.text, provider: "ollama", model: generated.model });
       } catch (error) {
         sendJson(response, error.statusCode || 500, {
           error: { code: error.code || "INVALID_REQUEST", message: error.message || "The request could not be processed." }
