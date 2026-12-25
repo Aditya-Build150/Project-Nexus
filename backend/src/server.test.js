@@ -1,79 +1,113 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { callGemini } from "./server.js";
+import { callNexusModel } from "./model-provider.js";
 
 const originalFetch = globalThis.fetch;
-const originalKey = process.env.GEMINI_API_KEY;
+const originalEnv = {
+  url: process.env.NEXUS_MODEL_BASE_URL,
+  model: process.env.NEXUS_MODEL_NAME,
+  key: process.env.NEXUS_MODEL_API_KEY
+};
 
-function response(status, payload, headers = {}) {
+function mockResponse(status, payload) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { "content-type": "application/json", ...headers }
+    headers: { "content-type": "application/json" }
   });
 }
 
-test("Gemini retries a temporary 503 and returns the successful answer", async () => {
-  process.env.GEMINI_API_KEY = "test-key";
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls += 1;
-    if (calls === 1) return response(503, { error: { message: "Temporarily overloaded" } }, { "retry-after": "0" });
-    return response(200, { candidates: [{ content: { parts: [{ text: "Hello from Gemini" }] } }] });
+function restoreEnv() {
+  for (const [key, value] of [
+    ["NEXUS_MODEL_BASE_URL", originalEnv.url],
+    ["NEXUS_MODEL_NAME", originalEnv.model],
+    ["NEXUS_MODEL_API_KEY", originalEnv.key]
+  ]) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}
+
+test("Nexus reports a clear error when its own model server is not configured", async () => {
+  delete process.env.NEXUS_MODEL_BASE_URL;
+  await assert.rejects(
+    callNexusModel([{ role: "user", content: "Hello" }]),
+    error => error.code === "NEXUS_MODEL_NOT_CONFIGURED"
+  );
+});
+
+test("Nexus sends chat requests to the configured Ollama model", async () => {
+  process.env.NEXUS_MODEL_BASE_URL = "http://127.0.0.1:11434";
+  process.env.NEXUS_MODEL_NAME = "qwen2.5vl:3b";
+  let request;
+  globalThis.fetch = async (url, init) => {
+    request = { url: String(url), body: JSON.parse(init.body), headers: init.headers };
+    return mockResponse(200, {
+      model: "qwen2.5vl:3b",
+      message: { role: "assistant", content: "Hello from Nexus's model." }
+    });
   };
 
   try {
-    const answer = await callGemini([{ role: "user", parts: [{ text: "Hello" }] }]);
-    assert.equal(answer.text, "Hello from Gemini");
-    assert.equal(answer.model, "gemini-3.8-flash");
-    assert.equal(calls, 2);
+    const result = await callNexusModel(
+      [{ role: "user", content: "Hello" }],
+      { temperature: 0.2, maxTokens: 512 },
+      "You are Nexus."
+    );
+    assert.equal(result.text, "Hello from Nexus's model.");
+    assert.equal(result.provider, "ollama");
+    assert.equal(request.url, "http://127.0.0.1:11434/api/chat");
+    assert.equal(request.body.model, "qwen2.5vl:3b");
+    assert.equal(request.body.messages[0].role, "system");
+    assert.equal(request.body.options.num_predict, 512);
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = originalKey;
+    restoreEnv();
   }
 });
 
-test("Gemini switches to the Flash-Lite fallback after primary model overload", async () => {
-  process.env.GEMINI_API_KEY = "test-key";
-  const requestedModels = [];
-  globalThis.fetch = async url => {
-    requestedModels.push(String(url));
-    if (requestedModels.length <= 2) {
-      return response(503, { error: { message: "Primary model overloaded" } }, { "retry-after": "0" });
-    }
-    return response(200, { candidates: [{ content: { parts: [{ text: "Fallback answer" }] } }] });
+test("Nexus supports structured JSON generation and image messages", async () => {
+  process.env.NEXUS_MODEL_BASE_URL = "http://localhost:11434";
+  let requestBody;
+  globalThis.fetch = async (_url, init) => {
+    requestBody = JSON.parse(init.body);
+    return mockResponse(200, {
+      model: "vision-model",
+      message: { role: "assistant", content: "{\\"files\\":[]}" }
+    });
   };
-
   try {
-    const result = await callGemini([{ role: "user", parts: [{ text: "Hello" }] }]);
-    assert.equal(result.text, "Fallback answer");
-    assert.equal(result.model, "gemini-3.5-flash-lite");
-    assert.equal(requestedModels.length, 3);
-    assert.match(requestedModels[2], /gemini-3\.5-flash-lite/);
+    const result = await callNexusModel(
+      [{ role: "user", content: "Describe this", images: ["aGVsbG8="] }],
+      { format: "json", maxTokens: 100 }
+    );
+    assert.equal(requestBody.format, "json");
+    assert.deepEqual(requestBody.messages[0].images, ["aGVsbG8="]);
+    assert.equal(result.provider, "ollama");
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = originalKey;
+    restoreEnv();
   }
 });
 
-test("Gemini does not retry a non-retryable 400 response", async () => {
-  process.env.GEMINI_API_KEY = "test-key";
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls += 1;
-    return response(400, { error: { message: "Invalid request" } });
-  };
+test("Nexus rejects insecure remote model-server URLs", async () => {
+  process.env.NEXUS_MODEL_BASE_URL = "http://example.com:11434";
+  await assert.rejects(
+    callNexusModel([{ role: "user", content: "Hello" }]),
+    error => error.code === "NEXUS_MODEL_CONFIG_INVALID"
+  );
+  restoreEnv();
+});
 
+test("Nexus returns a useful error when the configured model is missing", async () => {
+  process.env.NEXUS_MODEL_BASE_URL = "http://localhost:11434";
+  globalThis.fetch = async () => mockResponse(404, { error: "model 'qwen2.5vl:3b' not found" });
   try {
     await assert.rejects(
-      callGemini([{ role: "user", parts: [{ text: "Hello" }] }]),
-      error => error.code === "AI_PROVIDER_ERROR" && error.statusCode === 502
+      callNexusModel([{ role: "user", content: "Hello" }]),
+      error => error.code === "NEXUS_MODEL_NOT_FOUND"
     );
-    assert.equal(calls, 1);
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = originalKey;
+    restoreEnv();
   }
 });
