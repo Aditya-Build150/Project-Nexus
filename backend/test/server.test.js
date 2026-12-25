@@ -432,9 +432,9 @@ test("chat detects Mumbai news requests and injects retrieved article context", 
         { title: "Mumbai local news item", url: "https://news.example/item", domain: "news.example", seendate: "20261224T070000Z" }
       ] }), { status: 200 });
     }
-    if (url.hostname === "generativelanguage.googleapis.com") {
+    if (url.hostname === "127.0.0.1" && url.port === "11434") {
       captured = JSON.parse(init.body);
-      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "I found a recent Mumbai article." }] } }] }), { status: 200 });
+      return new Response(JSON.stringify({ model: "qwen2.5vl:3b", message: { role: "assistant", content: "I found a recent Mumbai article." } }), { status: 200 });
     }
     return originalFetch(input, init);
   };
