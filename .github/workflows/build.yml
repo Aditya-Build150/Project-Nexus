@@ -21,6 +21,8 @@ jobs:
       - name: Install backend dependencies
         run: npm install --prefix backend
       - name: Test Nexus API
+        env:
+          NODE_ENV: test
         run: npm test --prefix backend
       - name: Type-check and build frontend
         run: npm run build
