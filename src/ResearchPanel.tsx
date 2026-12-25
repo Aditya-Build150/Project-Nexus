@@ -45,6 +45,38 @@ export default function ResearchPanel() {
     }
   }
 
+  function exportBrief() {
+    if (!summary) return;
+    const sourceLines = articles.map((article, index) =>
+      `- [${index + 1}] ${article.title} — ${article.source || "Source"} (${article.publishedAt || "date unavailable"}): ${article.url}`
+    ).join("\\n");
+    const document = [
+      "# Nexus Research Brief",
+      "",
+      `**Topic:** ${searchedFor}`,
+      `**Source type:** ${searchType === "academic" ? "arXiv academic search" : "News search"}`,
+      `**Retrieved from:** ${provider}`,
+      `**Exported:** ${new Date().toISOString()}`,
+      "",
+      "## Brief",
+      "",
+      summary,
+      "",
+      "## Source records",
+      "",
+      sourceLines,
+      "",
+      "Verify important claims by opening the original sources."
+    ].join("\\n");
+    const blob = new Blob([document], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = window.document.createElement("a");
+    anchor.href = url;
+    anchor.download = "nexus-research-" + searchedFor.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) + ".md";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function createSummary() {
     if (!articles.length || summarizing) return;
     setSummarizing(true);
@@ -97,7 +129,7 @@ export default function ResearchPanel() {
     {articles.length > 0 && <section className="research-brief">
       <div className="research-brief-title"><div><Microscope size={17}/><b>Source-based brief</b></div><button onClick={createSummary} disabled={summarizing}>{summarizing ? <LoaderCircle size={14} className="spin"/> : <Sparkles size={14}/>} {summarizing ? "Preparing…" : "Create brief"}</button></div>
       {summaryError && <p className="apierror">{summaryError}</p>}
-      {summary && <div className="research-summary"><MarkdownMessage content={summary}/></div>}
+      {summary && <><div className="research-summary"><MarkdownMessage content={summary}/></div><div className="research-brief-title"><span>Save this brief with its source list</span><button type="button" onClick={exportBrief}>Export Markdown</button></div></>}
       {!summary && !summaryError && <p>Generate a concise synthesis from the source records above. Always open the original articles to verify important claims.</p>}
     </section>}
   </div>;
