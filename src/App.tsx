@@ -142,6 +142,10 @@ export default function App() {
 
   async function send(retryExisting = false) {
     const value = prompt.trim();
+    if (retryExisting && messages[messages.length - 1]?.imageNote) {
+      setError("The original image is not stored in local history. Reattach the image before retrying this request.");
+      return;
+    }
     const pendingImage = retryExisting ? messages[messages.length - 1]?.image : selectedImage;
     if ((!value && !pendingImage && !retryExisting) || busy) return;
     const nextMessages: Message[] = retryExisting
@@ -159,7 +163,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: nextMessages.map(({ role, content }) => ({ role, content })),
+          messages: nextMessages.slice(-30).map(({ role, content }) => ({ role, content })),
           ...(lastImage ? { image: { mimeType: lastImage.mimeType, data: lastImage.data } } : {}),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata"
         }),
