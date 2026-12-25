@@ -20,13 +20,13 @@ test("health endpoint reports API status", async () => {
     assert.equal(response.status, 200);
     assert.equal(body.ok, true);
     assert.equal(body.service, "nexus-api");
-    assert.ok(["gemini", "not_configured"].includes(body.aiProvider));
+    assert.ok(["ollama", "not_configured"].includes(body.aiProvider));
     assert.equal(body.capabilities.academicResearch, true);
   });
 });
 
 test("chat endpoint clearly reports missing AI provider", async () => {
-  if (process.env.GEMINI_API_KEY) return;
+  if (process.env.NEXUS_MODEL_BASE_URL) return;
   await withServer(async base => {
     const response = await fetch(base + "/api/chat", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -34,7 +34,7 @@ test("chat endpoint clearly reports missing AI provider", async () => {
     });
     const body = await response.json();
     assert.equal(response.status, 503);
-    assert.equal(body.error.code, "AI_PROVIDER_NOT_CONFIGURED");
+    assert.equal(body.error.code, "NEXUS_MODEL_NOT_CONFIGURED");
   });
 });
 
@@ -124,7 +124,7 @@ test("build endpoint rejects unsupported project types", async () => {
 });
 
 test("build endpoint reports missing provider configuration", async () => {
-  if (process.env.GEMINI_API_KEY) return;
+  if (process.env.NEXUS_MODEL_BASE_URL) return;
   await withServer(async base => {
     const response = await fetch(base + "/api/build", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -132,22 +132,24 @@ test("build endpoint reports missing provider configuration", async () => {
     });
     const body = await response.json();
     assert.equal(response.status, 503);
-    assert.equal(body.error.code, "AI_PROVIDER_NOT_CONFIGURED");
+    assert.equal(body.error.code, "NEXUS_MODEL_NOT_CONFIGURED");
   });
 });
 
 test("build endpoint returns validated files from the AI provider", async () => {
   const originalFetch = globalThis.fetch;
-  const originalKey = process.env.GEMINI_API_KEY;
-  process.env.GEMINI_API_KEY = "test-key";
+  const originalBaseUrl = process.env.NEXUS_MODEL_BASE_URL;
+  const originalModel = process.env.NEXUS_MODEL_NAME;
+  process.env.NEXUS_MODEL_BASE_URL = "http://127.0.0.1:11434";
+  process.env.NEXUS_MODEL_NAME = "qwen2.5vl:3b";
   globalThis.fetch = async (input, init) => {
-    if (String(input).startsWith("https://generativelanguage.googleapis.com/")) {
+    if (String(input).startsWith("http://127.0.0.1:11434/api/chat")) {
       const project = { files: [
         { name: "index.html", content: "<!doctype html><html><body><h1>Study planner</h1></body></html>" },
         { name: "styles.css", content: "body { font-family: sans-serif; }" },
         { name: "app.js", content: "console.log('ready');" }
       ] };
-      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(project) }] } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ model: "qwen2.5vl:3b", message: { role: "assistant", content: JSON.stringify(project) } }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     return originalFetch(input, init);
   };
@@ -166,19 +168,23 @@ test("build endpoint returns validated files from the AI provider", async () => 
     });
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = originalKey;
+    if (originalBaseUrl === undefined) delete process.env.NEXUS_MODEL_BASE_URL;
+    else process.env.NEXUS_MODEL_BASE_URL = originalBaseUrl;
+    if (originalModel === undefined) delete process.env.NEXUS_MODEL_NAME;
+    else process.env.NEXUS_MODEL_NAME = originalModel;
   }
 });
 
 test("build endpoint rejects unsafe or malformed AI file names", async () => {
   const originalFetch = globalThis.fetch;
-  const originalKey = process.env.GEMINI_API_KEY;
-  process.env.GEMINI_API_KEY = "test-key";
+  const originalBaseUrl = process.env.NEXUS_MODEL_BASE_URL;
+  const originalModel = process.env.NEXUS_MODEL_NAME;
+  process.env.NEXUS_MODEL_BASE_URL = "http://127.0.0.1:11434";
+  process.env.NEXUS_MODEL_NAME = "qwen2.5vl:3b";
   globalThis.fetch = async (input, init) => {
-    if (String(input).startsWith("https://generativelanguage.googleapis.com/")) {
+    if (String(input).startsWith("http://127.0.0.1:11434/api/chat")) {
       const project = { files: [{ name: "../index.html", content: "<h1>Unsafe path</h1>" }] };
-      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(project) }] } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ model: "qwen2.5vl:3b", message: { role: "assistant", content: JSON.stringify(project) } }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     return originalFetch(input, init);
   };
@@ -194,8 +200,10 @@ test("build endpoint rejects unsafe or malformed AI file names", async () => {
     });
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = originalKey;
+    if (originalBaseUrl === undefined) delete process.env.NEXUS_MODEL_BASE_URL;
+    else process.env.NEXUS_MODEL_BASE_URL = originalBaseUrl;
+    if (originalModel === undefined) delete process.env.NEXUS_MODEL_NAME;
+    else process.env.NEXUS_MODEL_NAME = originalModel;
   }
 });
 
@@ -236,13 +244,15 @@ test("time endpoint safely falls back for an invalid timezone", async () => {
 
 test("chat request sends product identity and live capability limits as system instructions", async () => {
   const originalFetch = globalThis.fetch;
-  const originalKey = process.env.GEMINI_API_KEY;
-  process.env.GEMINI_API_KEY = "test-key";
+  const originalBaseUrl = process.env.NEXUS_MODEL_BASE_URL;
+  const originalModel = process.env.NEXUS_MODEL_NAME;
+  process.env.NEXUS_MODEL_BASE_URL = "http://127.0.0.1:11434";
+  process.env.NEXUS_MODEL_NAME = "qwen2.5vl:3b";
   let captured;
   globalThis.fetch = async (input, init) => {
-    if (String(input).startsWith("https://generativelanguage.googleapis.com/")) {
+    if (String(input).startsWith("http://127.0.0.1:11434/api/chat")) {
       captured = JSON.parse(init.body);
-      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Aditya Anmol created Project Nexus." }] } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ model: "qwen2.5vl:3b", message: { role: "assistant", content: "Aditya Anmol created Project Nexus." } }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     return originalFetch(input, init);
   };
@@ -253,16 +263,18 @@ test("chat request sends product identity and live capability limits as system i
         body: JSON.stringify({ messages: [{ role: "user", content: "Who created Nexus?" }], timeZone: "Asia/Kolkata" })
       });
       assert.equal(response.status, 200);
-      assert.match(captured.systemInstruction.parts[0].text, /created by Aditya Anmol/);
-      assert.ok(captured.systemInstruction.parts[0].text.includes("Research workspace that searches recent GDELT news records"));
-      assert.ok(captured.systemInstruction.parts[0].text.includes("browser-side sandboxed HTML/JavaScript runner"));
-      assert.ok(captured.systemInstruction.parts[0].text.includes("not a full web crawler"));
-      assert.ok(captured.systemInstruction.parts[0].text.includes("Asia/Kolkata"));
+      assert.match(captured.messages[0].content, /created by Aditya Anmol/);
+      assert.ok(captured.messages[0].content.includes("Research workspace that searches recent GDELT news records"));
+      assert.ok(captured.messages[0].content.includes("browser-side sandboxed HTML/JavaScript runner"));
+      assert.ok(captured.messages[0].content.includes("not a full web crawler"));
+      assert.ok(captured.messages[0].content.includes("Asia/Kolkata"));
     });
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = originalKey;
+    if (originalBaseUrl === undefined) delete process.env.NEXUS_MODEL_BASE_URL;
+    else process.env.NEXUS_MODEL_BASE_URL = originalBaseUrl;
+    if (originalModel === undefined) delete process.env.NEXUS_MODEL_NAME;
+    else process.env.NEXUS_MODEL_NAME = originalModel;
   }
 });
 
@@ -407,8 +419,10 @@ test("news endpoint requires a query", async () => {
 
 test("chat detects Mumbai news requests and injects retrieved article context", async () => {
   const originalFetch = globalThis.fetch;
-  const originalKey = process.env.GEMINI_API_KEY;
-  process.env.GEMINI_API_KEY = "test-key";
+  const originalBaseUrl = process.env.NEXUS_MODEL_BASE_URL;
+  const originalModel = process.env.NEXUS_MODEL_NAME;
+  process.env.NEXUS_MODEL_BASE_URL = "http://127.0.0.1:11434";
+  process.env.NEXUS_MODEL_NAME = "qwen2.5vl:3b";
   let captured;
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -431,12 +445,14 @@ test("chat detects Mumbai news requests and injects retrieved article context", 
         body: JSON.stringify({ messages: [{ role: "user", content: "What is the latest news of Mumbai?" }], timeZone: "Asia/Kolkata" })
       });
       assert.equal(response.status, 200);
-      assert.match(captured.systemInstruction.parts[0].text, /Mumbai local news item/);
-      assert.ok(captured.systemInstruction.parts[0].text.includes("https://news.example/item"));
+      assert.match(captured.messages[0].content, /Mumbai local news item/);
+      assert.ok(captured.messages[0].content.includes("https://news.example/item"));
     });
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = originalKey;
+    if (originalBaseUrl === undefined) delete process.env.NEXUS_MODEL_BASE_URL;
+    else process.env.NEXUS_MODEL_BASE_URL = originalBaseUrl;
+    if (originalModel === undefined) delete process.env.NEXUS_MODEL_NAME;
+    else process.env.NEXUS_MODEL_NAME = originalModel;
   }
 });
