@@ -49,7 +49,7 @@ export default function ResearchPanel() {
     if (!summary) return;
     const sourceLines = articles.map((article, index) =>
       `- [${index + 1}] ${article.title} — ${article.source || "Source"} (${article.publishedAt || "date unavailable"}): ${article.url}`
-    ).join("\\n");
+    ).join("\n");
     const document = [
       "# Nexus Research Brief",
       "",
@@ -67,7 +67,7 @@ export default function ResearchPanel() {
       sourceLines,
       "",
       "Verify important claims by opening the original sources."
-    ].join("\\n");
+    ].join("\n");
     const blob = new Blob([document], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = window.document.createElement("a");
