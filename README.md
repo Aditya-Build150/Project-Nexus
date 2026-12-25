@@ -11,7 +11,7 @@ The repository currently contains:
 - Gemini-powered chat, image understanding, AI project generation, and a lesson-aware Academy tutor. Chat text history persists locally in the current browser; image attachments are not retained in chat history.
 - Code diagnostics and a restricted browser-side HTML/JavaScript runner. User code is not executed on the API server.
 - Projects saved in browser storage, with validated single-project JSON import/export and full-workspace backup/restore.
-- A Research workspace that searches recent GDELT news records with a Google News RSS fallback, or arXiv academic papers, and can draft a source-constrained brief.
+- A Research workspace that searches recent GDELT news records with a Google News RSS fallback, or arXiv academic papers, and can draft a source-constrained brief that can be exported with its source list.
 - Open-Meteo weather retrieval, an installable PWA manifest, and an offline app-shell service worker.
 - Automated backend tests and a frontend production build in GitHub Actions.
 
@@ -45,7 +45,7 @@ For a separately hosted frontend and backend, set the frontend build variable `V
 
 - Build and test in small, verifiable milestones.
 - Keep the AI provider replaceable behind a backend adapter.
-- Do not execute user code on the API server. Do not execute user code on the API server. Browser execution is limited to a sandboxed iframe with network access blocked; it is not a hardened remote execution service.
+- Do not execute user code on the API server. Browser execution is limited to a sandboxed iframe with network access blocked; it is not a hardened remote execution service.
 - Treat AI code review as assistance, not proof that a program is correct.
 
 ## Roadmap status
@@ -53,13 +53,13 @@ For a separately hosted frontend and backend, set the frontend build variable `V
 1. **Foundation — complete:** app shell, backend API, provider adapter, health visibility, and CI.
 2. **Code editor and diagnostics — complete:** multi-file editing, automatic diagnostics, and full-project static checks.
 3. **Execution and code assistance — partial:** HTML/JavaScript can run in a restricted browser iframe with console output and named JavaScript runtime assertions; AI explain/fix suggestions can be reviewed and applied, followed automatically by file diagnostics and full-project static checks. This is not a server-side sandbox and does not support Python execution.
-4. **Nexus Academy — partial:** guided lessons, saved progress, and a lesson-aware AI tutor are available. A ten-lesson programming curriculum with saved quiz passes and lesson completion checks is now available; larger course tracks remain future work.
-5. **Build and Projects — partial:** AI starter generation, browser preview, local save/reopen, and validated JSON import/export are available. Automatic accounts and cloud sync are not implemented.
+4. **Nexus Academy — partial:** guided lessons, saved progress, and a lesson-aware AI tutor are available. A fifteen-lesson programming curriculum with saved quiz passes and lesson completion checks is now available; larger course tracks remain future work.
+5. **Build and Projects — partial:** AI starter generation, browser preview, local save/reopen, validated generated-file checks, and validated JSON import/export are available. Automatic accounts and cloud sync are not implemented.
 6. **Research and desktop — partial:** recent GDELT source search with a Google News RSS fallback, arXiv paper search, source-constrained AI briefs, and an installable PWA shell are available. General full-web research, autonomous agents, and native desktop packaging remain future work.
 
 ## Known product boundaries
 
 - AI provider quotas and availability depend on the configured provider; the app does not promise unlimited free inference.
-- Project data remains in the current browser unless manually exported. Full-workspace JSON backup and restore are available; cloud sync and user accounts are not implemented.
+- Project data and chat text history remain in the current browser unless manually exported. Image attachments are not retained in chat history. Full-workspace JSON backup and restore are available; cloud sync and user accounts are not implemented.
 - The PWA caches its app shell after a successful visit; API and AI features still require an internet connection.
 - The browser runner blocks network access in its iframe but should only be used with code the user is prepared to review.
