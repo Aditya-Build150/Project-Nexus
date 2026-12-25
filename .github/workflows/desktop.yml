@@ -33,16 +33,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies
+      - name: Install web dependencies
         run: npm install
+      - name: Build web application
+        run: npm run build
+      - name: Install desktop dependencies
+        run: npm install --prefix desktop
       - name: Build desktop package
-        run: npm run desktop:dist -- --publish never
+        run: npm run dist --prefix desktop -- --publish never
         env:
           NEXUS_DESKTOP_URL: https://project-nexus-astroflamenfs150-5014.vercel.app
       - name: Upload desktop package
         uses: actions/upload-artifact@v4
         with:
           name: project-nexus-${{ matrix.platform }}
-          path: dist-electron/*
+          path: desktop/dist-electron/*
           if-no-files-found: error
           retention-days: 14
