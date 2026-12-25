@@ -12,7 +12,7 @@ The repository currently contains:
 - Code diagnostics and a restricted browser-side HTML/JavaScript runner. User code is not executed on the API server.
 - Projects saved in browser storage, with validated single-project JSON import/export and full-workspace backup/restore.
 - A Research workspace that searches recent GDELT news records with a Google News RSS fallback, or arXiv academic papers, and can draft a source-constrained brief that can be exported with its source list.
-- Open-Meteo weather retrieval, an installable PWA manifest, and an offline app-shell service worker.
+- Open-Meteo weather retrieval, an installable PWA manifest, an offline app-shell service worker, and an Electron desktop shell with Windows, macOS and Linux packaging workflows.
 - Automated backend tests and a frontend production build in GitHub Actions.
 
 AI features require a valid server-side provider key and remain subject to provider quotas. The browser runner executes HTML/JavaScript in a restricted iframe with optional runtime assertions; it does not support Python and is not a server-side sandbox. Research searches up to eight recent news records or arXiv paper records; it is not a full web crawler or comprehensive academic index. Projects remain local unless manually exported and imported.
@@ -55,11 +55,11 @@ For a separately hosted frontend and backend, set the frontend build variable `V
 3. **Execution and code assistance — partial:** HTML/JavaScript can run in a restricted browser iframe with console output and named JavaScript runtime assertions; AI explain/fix suggestions can be reviewed and applied, followed automatically by file diagnostics and full-project static checks. This is not a server-side sandbox and does not support Python execution.
 4. **Nexus Academy — partial:** guided lessons, saved progress, and a lesson-aware AI tutor are available. A fifteen-lesson programming curriculum with saved quiz passes and lesson completion checks is now available; larger course tracks remain future work.
 5. **Build and Projects — partial:** AI starter generation, browser preview, local save/reopen, validated generated-file checks, and validated JSON import/export are available. Automatic accounts and cloud sync are not implemented.
-6. **Research and desktop — partial:** recent GDELT source search with a Google News RSS fallback, arXiv paper search, source-constrained AI briefs, and an installable PWA shell are available. General full-web research, autonomous agents, and native desktop packaging remain future work.
+6. **Research and desktop — partial:** recent GDELT source search with a Google News RSS fallback, arXiv paper search, exportable source-constrained briefs, an installable PWA shell, and an Electron desktop wrapper with cross-platform package builds are available. The desktop wrapper loads the hosted Nexus app and therefore requires internet access; a fully local desktop backend and general full-web research remain future work.
 
 ## Known product boundaries
 
 - AI provider quotas and availability depend on the configured provider; the app does not promise unlimited free inference.
 - Project data and chat text history remain in the current browser unless manually exported. Image attachments are not retained in chat history. Full-workspace JSON backup and restore are available; cloud sync and user accounts are not implemented.
-- The PWA caches its app shell after a successful visit; API and AI features still require an internet connection.
+- The PWA caches its app shell after a successful visit; API and AI features still require an internet connection. The Electron desktop package is a secure desktop window around the hosted app and also requires internet access.
 - The browser runner blocks network access in its iframe but should only be used with code the user is prepared to review.
