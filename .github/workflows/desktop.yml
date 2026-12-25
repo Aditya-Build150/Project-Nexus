@@ -1,0 +1,48 @@
+name: Desktop packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "electron/**"
+      - "package.json"
+      - ".github/workflows/desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package for ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            os: windows-latest
+          - platform: macOS
+            os: macos-latest
+          - platform: linux
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build desktop package
+        run: npm run desktop:dist -- --publish never
+        env:
+          NEXUS_DESKTOP_URL: https://project-nexus-astroflamenfs150-5014.vercel.app
+      - name: Upload desktop package
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-nexus-${{ matrix.platform }}
+          path: dist-electron/*
+          if-no-files-found: error
+          retention-days: 14
