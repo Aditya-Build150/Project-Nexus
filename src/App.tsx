@@ -69,7 +69,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    fetch(API_URL + "/api/access/status", { credentials: "same-origin", cache: "no-store" })
+    fetch(API_URL + "/api/access-status", { credentials: "same-origin", cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error("Access status unavailable"); return response.json(); })
       .then(data => { if (active) setAccessState(!data.configured ? "setup" : data.authenticated ? "ready" : "locked"); })
       .catch(() => { if (active) setAccessState("setup"); });
@@ -82,7 +82,7 @@ export default function App() {
     setAccessBusy(true);
     setAccessError("");
     try {
-      const response = await fetch(API_URL + "/api/access/login", {
+      const response = await fetch(API_URL + "/api/access-login", {
         method: "POST", headers: { "Content-Type": "application/json" },
         credentials: "same-origin", body: JSON.stringify({ password: accessPassword })
       });
