@@ -234,6 +234,47 @@ export default function CodeWorkspace() {
     }
   }
 
+  async function applySuggestedFix() {
+    if (!suggestedCode || aiHelpBusy) return;
+    const replacement = suggestedCode;
+    const updatedFiles = files.map(file => file.name === activeName ? { ...file, content: replacement } : file);
+    updateSource(replacement);
+    setSuggestedCode("");
+    setAiHelp("Suggested replacement applied. Running file diagnostics and full-project checks…");
+    setProjectResult(null);
+    setProjectCheckState("checking");
+    try {
+      const languageName = ({ JavaScript: "javascript", TypeScript: "typescript", Python: "python", HTML: "html", CSS: "css" } as const)[language];
+      const analysisResponse = await fetch(API_URL + "/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: replacement, language: languageName, fileName: activeFile.name }),
+        signal: AbortSignal.timeout(30000)
+      });
+      const analysisData = await analysisResponse.json().catch(() => ({})) as AnalysisResult;
+      if (!analysisResponse.ok || !analysisData.ok) throw new Error(analysisData.error || "The replacement was applied, but file diagnostics could not be completed.");
+      setCompilerResult(analysisData);
+      setAnalysisState("done");
+      const projectResponse = await fetch(API_URL + "/api/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files: updatedFiles }),
+        signal: AbortSignal.timeout(30000)
+      });
+      const projectData = await projectResponse.json().catch(() => ({})) as ProjectResult;
+      if (!projectResponse.ok || !projectData.ok) throw new Error(projectData.error || "File diagnostics passed, but full-project checks could not be completed.");
+      setProjectResult(projectData);
+      setProjectCheckState("done");
+      const fileStatus = (analysisData.errorCount || 0) === 0 ? "File diagnostics: no errors detected." : "File diagnostics: " + analysisData.errorCount + " error(s) detected.";
+      const projectStatus = (projectData.errorCount || 0) === 0 ? "Full-project checks: no errors detected." : "Full-project checks: " + projectData.errorCount + " error(s) detected.";
+      setAiHelp("Suggested replacement applied. Verification finished. " + fileStatus + " " + projectStatus + " Review the diagnostics; passing checks do not prove the program is bug-free.");
+    } catch (error) {
+      setProjectCheckState("error");
+      setProjectResult({ ok: false, error: error instanceof Error ? error.message : "Verification could not be completed." });
+      setAiHelp("Suggested replacement was applied, but verification did not finish successfully. Review the error below and run project checks again if needed.");
+    }
+  }
+
   function updateSource(next: string) {
     setFiles(current => current.map(file => file.name === activeName ? { ...file, content: next } : file));
     setSaved(false);
@@ -332,7 +373,7 @@ export default function CodeWorkspace() {
         <textarea aria-label="Code editor" spellCheck={false} value={source} onChange={event => updateSource(event.target.value)} />
       </div>
       <div className="editor-footer"><span>{lines} lines · {source.length} characters · {language}</span><div><button onClick={() => askCodeAssistant("explain")} disabled={aiHelpBusy}><Sparkles size={13}/> Explain with AI</button><button onClick={() => askCodeAssistant("fix")} disabled={aiHelpBusy}><Sparkles size={13}/> Suggest fixes</button><button onClick={() => setShowChecks(value => !value)}>{showChecks ? "Hide checks" : "Show checks"}</button></div></div>
-      {(aiHelpBusy || aiHelp || aiHelpError) && <section className="diagnostics ai-code-help"><div className="diagnostics-title"><div><Sparkles size={16}/> Nexus Code assistant</div><span>{aiHelpBusy ? "Thinking…" : "Review suggestions before editing"}</span></div>{aiHelpError && <div className="analysis-message error">{aiHelpError}</div>}{aiHelp && <pre>{aiHelp}</pre>}{suggestedCode && <div className="analysis-message"><b>Complete replacement detected.</b> Review it before applying; this replaces the entire active file.</div>}{suggestedCode && <button type="button" onClick={() => { updateSource(suggestedCode); setSuggestedCode(""); setAiHelp("Suggested replacement applied. Automatic diagnostics will re-run; run project checks to verify the project."); }}>Apply suggested replacement</button>}</section>}
+      {(aiHelpBusy || aiHelp || aiHelpError) && <section className="diagnostics ai-code-help"><div className="diagnostics-title"><div><Sparkles size={16}/> Nexus Code assistant</div><span>{aiHelpBusy ? "Thinking…" : "Review suggestions before editing"}</span></div>{aiHelpError && <div className="analysis-message error">{aiHelpError}</div>}{aiHelp && <pre>{aiHelp}</pre>}{suggestedCode && <div className="analysis-message"><b>Complete replacement detected.</b> Review it before applying; this replaces the entire active file.</div>}{suggestedCode && <button type="button" onClick={applySuggestedFix} disabled={projectCheckState === "checking"}>Apply and verify</button>}</section>}
       {showChecks && <section className="diagnostics">
         <div className="diagnostics-title"><div><CheckCircle2 size={16} /> Code diagnostics</div><span>{analysisState === "checking" ? "Checking…" : compilerResult ? (compilerResult.errorCount || 0) + " errors · " + (compilerResult.warningCount || 0) + " warnings" : findings.length + " quick findings"}</span></div>
         {analysisState === "error" && <div className="analysis-message error"><AlertCircle size={15} /> {analysisMessage}</div>}
