@@ -6,6 +6,31 @@ type Props = { onOpen: () => void };
 type BuildKind = "website" | "python" | "javascript";
 const API_URL = import.meta.env.VITE_NEXUS_API_URL || "";
 
+function validateGeneratedFiles(raw: unknown): ProjectFile[] {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 100) {
+    throw new Error("The generator must return between 1 and 100 files.");
+  }
+  const allowed = new Set(["JavaScript", "TypeScript", "Python", "HTML", "CSS"]);
+  const seen = new Set<string>();
+  let total = 0;
+  return raw.map((item: unknown) => {
+    if (!item || typeof item !== "object") throw new Error("The generator returned an invalid file entry.");
+    const file = item as Record<string, unknown>;
+    if (typeof file.name !== "string" || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,79}$/.test(file.name) || file.name.includes("..")) {
+      throw new Error("The generator returned an unsafe or unsupported filename.");
+    }
+    const normalized = file.name.toLowerCase();
+    if (seen.has(normalized)) throw new Error("The generator returned duplicate filenames.");
+    seen.add(normalized);
+    if (typeof file.language !== "string" || !allowed.has(file.language) || typeof file.content !== "string") {
+      throw new Error("The generator returned an unsupported language or invalid source.");
+    }
+    total += file.content.length;
+    if (total > 500_000) throw new Error("Generated source exceeds the 500,000 character project limit.");
+    return { name: file.name, language: file.language as ProjectFile["language"], content: file.content };
+  });
+}
+
 const templates: Record<string, ProjectFile[]> = {
   "Starter website": [
     { name: "index.html", language: "HTML", content: "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>My Nexus Website</title>\n<link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n<main class=\"card\"><p class=\"eyebrow\">MY FIRST PROJECT</p><h1>Hello, world.</h1><p>Built with Nexus.</p><button id=\"action\">Click me</button><p id=\"message\"></p></main>\n<script src=\"app.js\"></script>\n</body>\n</html>\n" },
@@ -42,8 +67,7 @@ export default function BuildPanel({ onOpen }: Props) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error?.message || "Nexus could not generate this project.");
-      if (!Array.isArray(data.files) || data.files.length === 0) throw new Error("The API returned no project files.");
-      const generated: ProjectFile[] = data.files;
+      const generated = validateGeneratedFiles(data.files);
       openProject(name, generated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect to the Nexus API.");
