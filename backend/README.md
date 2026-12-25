@@ -1,37 +1,39 @@
 # Nexus API
 
-Provider-independent Node.js backend for Project Nexus. It uses Node.js built-in modules and has no runtime package dependencies.
+Self-hosted model backend for Project Nexus. It uses Node.js built-in modules and an Ollama-compatible model server.
 
 ## Requirements
 - Node.js 22 or newer
+- Ollama installed on the machine that runs the model
+- A model pulled into Ollama (starter option: `ollama pull qwen2.5vl:3b`)
 
 ## Run locally
-1. Copy `.env.example` to `.env`.
-2. Run `npm start` from this directory.
-3. Check `http://localhost:8787/api/health`.
+1. Install and start Ollama.
+2. Pull the starter model: `ollama pull qwen2.5vl:3b`.
+3. Copy `.env.example` to `.env`.
+4. Keep `NEXUS_MODEL_BASE_URL=http://127.0.0.1:11434` for a local Ollama instance.
+5. Run `npm start` from this directory.
+6. Check `http://localhost:8787/api/health`.
 
 For automatic restarts, run `npm run dev`.
 
+## Model configuration
+- `NEXUS_MODEL_BASE_URL`: base URL of your Ollama-compatible server.
+- `NEXUS_MODEL_NAME`: model name already pulled into that server.
+- `NEXUS_MODEL_API_KEY`: optional bearer token for a protected remote gateway.
+
+Remote model servers must use HTTPS. Plain HTTP is accepted only for localhost. Keep remote model servers private or protected; do not expose an unauthenticated Ollama port to the public internet.
+
+The default model is `qwen2.5vl:3b`, which supports text and image input. Model quality and speed depend on available RAM, GPU, and hardware. A remote server needs enough memory and compute to keep the model loaded.
+
 ## Routes
-- `GET /api/health` — API status and whether a provider is configured.
+- `GET /api/health` — API status and configured model provider.
 - `POST /api/chat` — sends chat messages to the configured model.
-
-Example request:
-```json
-{
-  "messages": [
-    { "role": "user", "content": "Explain photosynthesis simply." }
-  ]
-}
-```
-
-## Optional Gemini provider
-Set `GEMINI_API_KEY` in the backend environment and optionally `GEMINI_MODEL` (defaults to `gemini-3.8-flash`). The key must remain on the server; never put it in frontend code or commit it to Git.
-
-Google's free API tier is limited to selected models and quotas. Free-tier content may be used to improve Google products. Do not send passwords, personal data, private school records, or other sensitive information. Do not enable billing or paid features for this project without the account owner's informed approval. A free-tier listing does not guarantee a particular account's quota or availability.
+- `POST /api/vision` — sends image and text messages to a vision-capable model.
+- `POST /api/build` — requests structured project files from the model.
 
 ## Security notes
-- Provider secrets belong in backend environment variables only.
+- Model-server credentials belong in backend environment variables only.
 - Request size and message count/length are bounded.
 - User-submitted code must never execute inside this API process; code execution needs a separate restricted sandbox.
-- The default CORS origin is the local Vite development server. Set `ALLOWED_ORIGIN` to the exact deployed frontend origin when hosting.
+- The model server URL is a trusted server-side setting. Never accept it from browser requests.

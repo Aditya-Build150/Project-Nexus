@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 import { analyzeSource, analyzeProject } from "./code-analyzer.js";
+import { callNexusModel, getNexusModelConfig } from "./model-provider.js";
 
 const PORT = Number(process.env.PORT || 8787);
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "http://localhost:5173";
@@ -8,7 +9,7 @@ const MAX_BODY_BYTES = 4_400_000;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const MAX_MESSAGES = 30;
 const MAX_MESSAGE_CHARS = 20_000;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+
 const BUILD_KINDS = new Set(["website", "javascript", "python"]);
 
 
@@ -95,85 +96,6 @@ function providerError(message, statusCode, code) {
   error.statusCode = statusCode;
   error.code = code;
   return error;
-}
-
-const GEMINI_MAX_ATTEMPTS = 2;
-const GEMINI_ATTEMPT_TIMEOUT_MS = 12_000;
-const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || "gemini-3.5-flash-lite")
-  .split(",").map(model => model.trim()).filter(Boolean);
-
-function retryDelayMs(attempt, retryAfterHeader) {
-  if (retryAfterHeader) {
-    const seconds = Number(retryAfterHeader);
-    const dateDelay = Number.isFinite(seconds)
-      ? seconds * 1000
-      : Math.max(0, Date.parse(retryAfterHeader) - Date.now());
-    if (Number.isFinite(dateDelay) && dateDelay > 0) return Math.min(dateDelay, 2_000);
-  }
-  return Math.min(800 * (2 ** attempt), 2_000);
-}
-
-function isRetryableStatus(status) {
-  return status === 408 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
-}
-
-export async function callGemini(contents, generationConfig = { maxOutputTokens: 2048, temperature: 0.7 }, systemInstruction = null) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw providerError("AI provider is not configured. Add GEMINI_API_KEY to the backend environment.", 503, "AI_PROVIDER_NOT_CONFIGURED");
-  }
-
-  const models = [...new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS].filter(Boolean))];
-  let lastError;
-
-  for (const model of models) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    for (let attempt = 0; attempt < GEMINI_MAX_ATTEMPTS; attempt += 1) {
-      let retryAfter = null;
-      try {
-        const upstream = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({ contents, generationConfig, ...(systemInstruction ? { systemInstruction: { parts: [{ text: systemInstruction }] } } : {}) }),
-          signal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS)
-        });
-        const data = await upstream.json().catch(() => ({}));
-        if (!upstream.ok) {
-          const retryable = isRetryableStatus(upstream.status);
-          lastError = providerError(
-            data.error?.message || `The AI provider request failed with HTTP ${upstream.status}.`,
-            upstream.status === 429 ? 429 : (upstream.status >= 500 ? 503 : 502),
-            upstream.status === 429 ? "AI_RATE_LIMITED" : retryable ? "AI_PROVIDER_BUSY" : "AI_PROVIDER_ERROR"
-          );
-          retryAfter = upstream.headers?.get?.("retry-after") || null;
-          if (!retryable) throw lastError;
-          if (attempt === GEMINI_MAX_ATTEMPTS - 1) break;
-        } else {
-          const answer = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
-          if (!answer) throw providerError("The AI provider returned no text. Try again.", 502, "EMPTY_AI_RESPONSE");
-          return { text: answer, model };
-        }
-      } catch (error) {
-        if (error === lastError) {
-          if (error.code === "AI_PROVIDER_ERROR") throw error;
-          if (attempt === GEMINI_MAX_ATTEMPTS - 1) break;
-        } else {
-          lastError = error?.name === "TimeoutError" || error?.name === "AbortError"
-            ? providerError("The AI provider took too long to respond.", 504, "AI_PROVIDER_TIMEOUT")
-            : providerError("Could not reach the AI provider.", 503, "AI_PROVIDER_UNAVAILABLE");
-          if (attempt === GEMINI_MAX_ATTEMPTS - 1) break;
-        }
-      }
-
-      await new Promise(resolve => setTimeout(resolve, retryDelayMs(attempt, retryAfter)));
-    }
-  }
-
-  throw providerError(
-    `All configured Gemini models are temporarily unavailable. Last error: ${lastError?.message || "No response"}` ,
-    lastError?.statusCode || 503,
-    lastError?.code || "AI_PROVIDER_BUSY"
-  );
 }
 
 function getTimeContext(timeZone = "Asia/Kolkata") {
@@ -373,7 +295,7 @@ function buildNexusSystemInstruction(timeContext, liveContext = null) {
   return [
     "You are Nexus, the AI assistant inside Project Nexus, an independent AI workspace project.",
     "PRODUCT IDENTITY: Project Nexus was created by Aditya Anmol. Its founder/creator is Aditya Anmol. It is not Google Nexus, Nexus Mods, or a Google product. If asked who created or founded this Project Nexus, answer Aditya Anmol. Do not invent a company, founding date, team, or corporate affiliation.",
-    "CURRENT PRODUCT STATUS: The web app has Nexus Chat connected to a Gemini backend, image understanding for JPEG, PNG, and WebP uploads, Nexus Code static diagnostics and a browser-side sandboxed HTML/JavaScript runner, Nexus Build AI starter generation, Nexus Projects local storage with JSON import/export, Nexus Academy guided lessons with an AI tutor, and a Research workspace that searches recent GDELT news records with a Google News RSS fallback and can draft a source-constrained brief. Research search is not a full web crawler or academic-paper database. Weather uses Open-Meteo. The browser code runner is not a server-side sandbox, supports browser HTML/JavaScript rather than Python execution, and is not a guarantee against all hostile code. The PWA shell is installable and can cache the app shell after a successful visit; this is not a native Electron or Tauri desktop application. Automatic cloud sync, accounts, academic-paper search, general full-web crawling, image generation, autonomous agents, and native desktop packaging are not currently available unless a tool explicitly confirms otherwise.",
+    "CURRENT PRODUCT STATUS: The web app has Nexus Chat connected to a configurable self-hosted Ollama model backend, image understanding for JPEG, PNG, and WebP uploads, Nexus Code static diagnostics and a browser-side sandboxed HTML/JavaScript runner, Nexus Build AI starter generation, Nexus Projects local storage with JSON import/export, Nexus Academy guided lessons with an AI tutor, and a Research workspace that searches recent GDELT news records with a Google News RSS fallback and can draft a source-constrained brief. Research search is not a full web crawler or academic-paper database. Weather uses Open-Meteo. The browser code runner is not a server-side sandbox, supports browser HTML/JavaScript rather than Python execution, and is not a guarantee against all hostile code. The PWA shell is installable and can cache the app shell after a successful visit; this is not a native Electron or Tauri desktop application. Automatic cloud sync, accounts, academic-paper search, general full-web crawling, image generation, autonomous agents, and native desktop packaging are not currently available unless a tool explicitly confirms otherwise.",
     "CAPABILITY HONESTY: Never claim to have opened files, run code, tested a program, searched the live web, deployed a project, sent messages, or performed external actions unless the current request actually invoked a tool that completed that action. Static analysis is not execution and does not prove correctness. Clearly label suggestions and generated code as such.",
     "CURRENT TIME: The user's browser timezone is " + timeContext.timeZone + ". Current date and time in that timezone: " + timeContext.formatted + ". UTC timestamp: " + timeContext.iso + ". Use this supplied clock context for questions about today, dates, or local time. If asked about another location, calculate only if reliable timezone knowledge is available; otherwise say what is missing.",
     "LIVE DATA: When a LIVE DATA RESULT is supplied below, use it as retrieved source data, state its retrieval time, and link the provided article URLs where relevant. For weather, credit Open-Meteo with a link to its official website. Do not invent missing details. If the result contains an error or asks for a location, explain that and ask a concise follow-up. News coverage may be incomplete or duplicated; describe it as articles found, not as a complete account.",
@@ -385,13 +307,9 @@ function buildNexusSystemInstruction(timeContext, liveContext = null) {
   ].join("\\n");
 }
 
-async function generateWithGemini(messages, timeZone, liveContext = null) {
-  const contents = messages.map(message => ({
-    role: message.role === "assistant" ? "model" : "user",
-    parts: [{ text: message.content }]
-  }));
+async function generateWithNexusModel(messages, timeZone, liveContext = null) {
   const timeContext = getTimeContext(timeZone);
-  return callGemini(contents, undefined, buildNexusSystemInstruction(timeContext, liveContext));
+  return callNexusModel(messages, { temperature: 0.7, maxTokens: 2048 }, buildNexusSystemInstruction(timeContext, liveContext));
 }
 
 function validateImage(image) {
@@ -414,16 +332,15 @@ function validateImage(image) {
 
 async function generateVisionResponse(messages, timeZone, image) {
   const validatedImage = validateImage(image);
-  const contents = messages.map((message, index) => ({
-    role: message.role === "assistant" ? "model" : "user",
-    parts: index === messages.length - 1
-      ? [{ text: message.content }, { inlineData: validatedImage }]
-      : [{ text: message.content }]
-  }));
   const timeContext = getTimeContext(timeZone);
   const instruction = buildNexusSystemInstruction(timeContext) +
     "\\nIMAGE TASK: Analyze the attached image in the context of the user's latest question. Be precise about visible evidence. If text is too small or unclear, say so. Explain textbook diagrams, labels, charts, and graphs only where legible.";
-  return callGemini(contents, { maxOutputTokens: 2048, temperature: 0.35 }, instruction);
+  const modelMessages = messages.map((message, index) => ({
+    role: message.role,
+    content: message.content,
+    ...(index === messages.length - 1 ? { images: [validatedImage.data] } : {})
+  }));
+  return callNexusModel(modelMessages, { temperature: 0.35, maxTokens: 2048 }, instruction);
 }
 
 function languageForFile(name) {
@@ -431,7 +348,7 @@ function languageForFile(name) {
   return ({ ".js": "JavaScript", ".ts": "TypeScript", ".py": "Python", ".html": "HTML", ".css": "CSS" })[ext] || null;
 }
 
-async function generateProjectWithGemini({ prompt, kind }) {
+async function generateProjectWithNexusModel({ prompt, kind }) {
   if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 4_000) {
     throw providerError("Describe the project in 1–4,000 characters.", 400, "INVALID_BUILD_PROMPT");
   }
@@ -455,11 +372,7 @@ async function generateProjectWithGemini({ prompt, kind }) {
     "Do not claim that the project was executed or tested. Make source readable and add brief comments only where helpful.",
     "User project request: " + prompt.trim()
   ].join("\n");
-  const generation = await callGemini([{ role: "user", parts: [{ text: instruction }] }], {
-    maxOutputTokens: 8192,
-    temperature: 0.35,
-    responseMimeType: "application/json"
-  });
+  const generation = await callNexusModel([{ role: "user", content: instruction }], { maxTokens: 8192, temperature: 0.35, format: "json" });
   const answer = generation.text;
 
   let parsed;
@@ -560,8 +473,8 @@ export function createNexusServer() {
         ok: true,
         service: "nexus-api",
         version: "0.4.0",
-        aiProvider: process.env.GEMINI_API_KEY ? "gemini" : "not_configured",
-        model: process.env.GEMINI_API_KEY ? GEMINI_MODEL : null,
+        aiProvider: getNexusModelConfig().configured ? "ollama" : "not_configured",
+        model: getNexusModelConfig().configured ? getNexusModelConfig().model : null,
         product: "Project Nexus",
         creator: "Aditya Anmol",
         capabilities: { chat: true, codeDiagnostics: true, projectBuild: true, liveResearch: true, liveNews: true, academicResearch: true, liveWeather: true, imageUnderstanding: true, imageGeneration: false, isolatedExecution: false, browserSandbox: true, pwaInstallable: true, desktopApp: false }
@@ -594,8 +507,8 @@ export function createNexusServer() {
     if (request.method === "POST" && url.pathname === "/api/build") {
       try {
         const body = await readJson(request);
-        const generated = await generateProjectWithGemini({ prompt: body.prompt, kind: body.kind });
-        sendJson(response, 200, { ok: true, files: generated.files, provider: "gemini", model: generated.model, executed: false });
+        const generated = await generateProjectWithNexusModel({ prompt: body.prompt, kind: body.kind });
+        sendJson(response, 200, { ok: true, files: generated.files, provider: "ollama", model: generated.model, executed: false });
       } catch (error) {
         sendJson(response, error.statusCode || 500, {
           error: { code: error.code || "BUILD_FAILED", message: error.message || "The project could not be generated." }
@@ -653,7 +566,7 @@ export function createNexusServer() {
           return;
         }
         const generated = await generateVisionResponse(body.messages, body.timeZone, body.image);
-        sendJson(response, 200, { reply: generated.text, provider: "gemini", model: generated.model, imageUnderstanding: true });
+        sendJson(response, 200, { reply: generated.text, provider: "ollama", model: generated.model, imageUnderstanding: true });
       } catch (error) {
         sendJson(response, error.statusCode || 500, {
           error: { code: error.code || "VISION_FAILED", message: error.message || "The image could not be analyzed." }
@@ -671,8 +584,8 @@ export function createNexusServer() {
           return;
         }
         const liveContext = await retrieveLiveContext(body.messages);
-        const generated = await generateWithGemini(body.messages, body.timeZone, liveContext);
-        sendJson(response, 200, { reply: generated.text, provider: "gemini", model: generated.model });
+        const generated = await generateWithNexusModel(body.messages, body.timeZone, liveContext);
+        sendJson(response, 200, { reply: generated.text, provider: "ollama", model: generated.model });
       } catch (error) {
         sendJson(response, error.statusCode || 500, {
           error: { code: error.code || "INVALID_REQUEST", message: error.message || "The request could not be processed." }
