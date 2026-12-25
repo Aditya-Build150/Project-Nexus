@@ -10,7 +10,24 @@ import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, La
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
 type AttachedImage = { name: string; mimeType: string; data: string; dataUrl: string };
-type Message = { role: "user" | "assistant"; content: string; image?: AttachedImage };
+type Message = { role: "user" | "assistant"; content: string; image?: AttachedImage; imageNote?: string };
+const CHAT_STORAGE_KEY = "nexus-chat-history-v1";
+function readChatHistory(): Message[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((item): item is Message =>
+      item && (item.role === "user" || item.role === "assistant") &&
+      typeof item.content === "string"
+    ).slice(-80).map(item => ({
+      role: item.role,
+      content: item.content.slice(0, 12000),
+      ...(typeof item.imageNote === "string" ? { imageNote: item.imageNote.slice(0, 200) } : {})
+    }));
+  } catch {
+    return [];
+  }
+}
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
 const API_URL = import.meta.env.VITE_NEXUS_API_URL || "";
@@ -29,7 +46,7 @@ export default function App() {
   const [selectedImage, setSelectedImage] = useState<AttachedImage | null>(null);
   const [showCamera, setShowCamera] = useState(false);
   const [mobile, setMobile] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(readChatHistory);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "unconfigured" | "offline">("checking");
@@ -39,6 +56,19 @@ export default function App() {
   const [accessPassword, setAccessPassword] = useState("");
   const [accessError, setAccessError] = useState("");
   const [accessBusy, setAccessBusy] = useState(false);
+
+  useEffect(() => {
+    try {
+      const history = messages.slice(-80).map(message => ({
+        role: message.role,
+        content: message.content.slice(0, 12000),
+        ...(message.image ? { imageNote: "Image attachment is not retained in local history. Reattach it to analyse the image again." } : message.imageNote ? { imageNote: message.imageNote } : {})
+      }));
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(history));
+    } catch {
+      // Chat remains usable if browser storage is unavailable or full.
+    }
+  }, [messages]);
 
   useEffect(() => {
     const installed = window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
@@ -261,14 +291,14 @@ export default function App() {
               <div className="cards">{items.slice(1, 5).map(({ name, icon: Icon, hint }) => (
                 <button key={name} onClick={() => setSection(name)}><Icon size={19} /><b>{name}</b><small>{hint}</small></button>
               ))}</div>
-              <div className="note"><Activity size={15} /> Nexus chat now sends requests to its backend API.</div>
+              <div className="note"><Activity size={15} /> Chat text is saved in this browser on this device. Image attachments are not retained in local history.</div>
             </div>
           ) : (
             <div className="conversation">
               <h2><Sparkles size={18} /> Nexus conversation</h2>
               {messages.map((message, index) => (
                 <article className={message.role === "user" ? "user" : "nexus"} key={index}>
-                  <b>{message.role === "user" ? "You" : "Nexus"}</b>{message.image && <img className="chat-image" src={message.image.dataUrl} alt={message.image.name} />}<div className="message-body">{message.role === "assistant" ? <MarkdownMessage content={message.content} /> : <p className="plain-message">{message.content}</p>}</div>
+                  <b>{message.role === "user" ? "You" : "Nexus"}</b>{message.image && <img className="chat-image" src={message.image.dataUrl} alt={message.image.name} />}{message.imageNote && <small className="chat-image-note">{message.imageNote}</small>}<div className="message-body">{message.role === "assistant" ? <MarkdownMessage content={message.content} /> : <p className="plain-message">{message.content}</p>}</div>
                 </article>
               ))}
               {busy && <article className="nexus"><b>Nexus</b><p>Thinking…</p></article>}
