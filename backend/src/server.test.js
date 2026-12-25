@@ -43,7 +43,7 @@ test("Nexus sends chat requests to the configured Ollama model", async () => {
     request = { url: String(url), body: JSON.parse(init.body), headers: init.headers };
     return mockResponse(200, {
       model: "qwen2.5vl:3b",
-      message: { role: "assistant", content: "{\"files\":[]}" }
+      message: { role: "assistant", content: "Hello from Nexus's model." }
     });
   };
 
