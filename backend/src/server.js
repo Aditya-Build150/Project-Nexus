@@ -524,11 +524,11 @@ export function createNexusServer() {
 
 
     const url = new URL(request.url || "/", "http://localhost");
-    if (request.method === "GET" && url.pathname === "/api/access/status") {
+    if (request.method === "GET" && (url.pathname === "/api/access/status" || url.pathname === "/api/access-status")) {
       sendJson(response, 200, { configured: accessConfigured(), authenticated: accessConfigured() && hasValidAccessSession(request) });
       return;
     }
-    if (request.method === "POST" && url.pathname === "/api/access/login") {
+    if (request.method === "POST" && (url.pathname === "/api/access/login" || url.pathname === "/api/access-login")) {
       if (!accessConfigured()) {
         sendJson(response, 503, { error: { code: "ACCESS_NOT_CONFIGURED", message: "The owner must configure the private access password and session secret in the deployment environment." } });
         return;
