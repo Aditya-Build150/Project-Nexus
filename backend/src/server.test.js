@@ -72,7 +72,7 @@ test("Nexus supports structured JSON generation and image messages", async () =>
     requestBody = JSON.parse(init.body);
     return mockResponse(200, {
       model: "vision-model",
-      message: { role: "assistant", content: "{\\"files\\":[]}" }
+      message: { role: "assistant", content: "{\"files\":[]}" }
     });
   };
   try {
