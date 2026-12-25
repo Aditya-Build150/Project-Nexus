@@ -8,7 +8,7 @@ Project Nexus is an early-stage AI workspace being built as a web app first, wit
 
 The repository currently contains:
 - A React + TypeScript + Vite frontend and Node.js API backend.
-- Gemini-powered chat, image understanding, AI project generation, and a lesson-aware Academy tutor.
+- Gemini-powered chat, image understanding, AI project generation, and a lesson-aware Academy tutor. Chat text history persists locally in the current browser; image attachments are not retained in chat history.
 - Code diagnostics and a restricted browser-side HTML/JavaScript runner. User code is not executed on the API server.
 - Projects saved in browser storage, with validated single-project JSON import/export and full-workspace backup/restore.
 - A Research workspace that searches recent GDELT news records with a Google News RSS fallback, or arXiv academic papers, and can draft a source-constrained brief.
@@ -52,7 +52,7 @@ For a separately hosted frontend and backend, set the frontend build variable `V
 
 1. **Foundation — complete:** app shell, backend API, provider adapter, health visibility, and CI.
 2. **Code editor and diagnostics — complete:** multi-file editing, automatic diagnostics, and full-project static checks.
-3. **Execution and code assistance — partial:** HTML/JavaScript can run in a restricted browser iframe with console output and named JavaScript runtime assertions; AI explain/fix suggestions are available. This is not a server-side sandbox and does not support Python execution or one-click fix/retest.
+3. **Execution and code assistance — partial:** HTML/JavaScript can run in a restricted browser iframe with console output and named JavaScript runtime assertions; AI explain/fix suggestions can be reviewed and applied, followed automatically by file diagnostics and full-project static checks. This is not a server-side sandbox and does not support Python execution.
 4. **Nexus Academy — partial:** guided lessons, saved progress, and a lesson-aware AI tutor are available. A ten-lesson programming curriculum with saved quiz passes and lesson completion checks is now available; larger course tracks remain future work.
 5. **Build and Projects — partial:** AI starter generation, browser preview, local save/reopen, and validated JSON import/export are available. Automatic accounts and cloud sync are not implemented.
 6. **Research and desktop — partial:** recent GDELT source search with a Google News RSS fallback, arXiv paper search, source-constrained AI briefs, and an installable PWA shell are available. General full-web research, autonomous agents, and native desktop packaging remain future work.
