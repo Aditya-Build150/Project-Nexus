@@ -552,3 +552,5 @@
 @keyframes nexusIntroRise{from{opacity:0;transform:translateY(18px);filter:blur(7px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
 @media(max-width:600px){.cinematic-topline{font-size:8px;letter-spacing:.13em}.cinematic-title{bottom:125px}.cinematic-title h1{letter-spacing:.14em;padding-left:.14em}.cinematic-title p{max-width:280px;line-height:1.6;letter-spacing:.1em}.cinematic-controls{align-items:flex-end;padding:15px 14px}.cinematic-controls>span{max-width:95px;line-height:1.6}.cinematic-controls button{padding:9px 11px;font-size:8px}.replay-intro{padding:7px 8px;font-size:7px}}
 @media(prefers-reduced-motion:reduce){.cinematic-intro,.cinematic-title,.cinematic-topline i{animation:none!important;transition:none!important}.cinematic-title{opacity:1;filter:none}}
+
+.cinematic-loading{display:flex;align-items:center;justify-content:center;font:11px "DM Mono",monospace;letter-spacing:.2em;color:#8cecf2}
