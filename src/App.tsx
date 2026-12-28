@@ -43,6 +43,9 @@ const items = [
 
 export default function App() {
   const [section, setSection] = useState<Section>("Chat");
+  const [introSection, setIntroSection] = useState<Section | null>(null);
+  useEffect(() => { if (!introSection) return; const timer = window.setTimeout(() => setIntroSection(null), 5000); return () => window.clearTimeout(timer); }, [introSection]);
+  function openSection(next: Section) { setSection(next); setIntroSection(next); setMobile(false); }
   const [prompt, setPrompt] = useState("");
   const [selectedImage, setSelectedImage] = useState<AttachedImage | null>(null);
   const [showCamera, setShowCamera] = useState(false);
@@ -236,7 +239,7 @@ export default function App() {
   function newConversation() {
     setShowCamera(false);
     setSelectedImage(null);
-    setSection("Chat");
+    openSection("Chat");
     setMessages([]);
     setError("");
     setMobile(false);
@@ -275,7 +278,7 @@ export default function App() {
         <button className="new" onClick={newConversation}><Plus size={16} /> New conversation</button>
         <div className="navlabel">WORKSPACE</div>
         <nav>{items.map(({ name, icon: Icon, hint }) => (
-          <button key={name} className={section === name ? "nav active" : "nav"} onClick={() => { setSection(name); setMobile(false); }}>
+          <button key={name} className={section === name ? "nav active" : "nav"} onClick={() => openSection(name)}>
             <Icon size={18} /><span>{name}</span><small>{hint}</small>
           </button>
         ))}</nav>
@@ -289,15 +292,30 @@ export default function App() {
           <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Appearance settings" aria-expanded={showAppearance} onClick={() => setShowAppearance(value => !value)}><Settings2 size={17} /></button>
             {showAppearance && <div className="appearance-menu"><b>Chat appearance</b><small>Choose a conversation theme</small>{(["midnight","ocean","light"] as const).map(theme => <button key={theme} className={chatTheme === theme ? "selected" : ""} onClick={() => { setChatTheme(theme); setShowAppearance(false); }}><span className={"theme-swatch " + theme}/>{theme[0].toUpperCase()+theme.slice(1)}{chatTheme === theme && <span className="theme-check">✓</span>}</button>)}</div>}</div>
         </header>
+        {introSection && <div className={"nexus-mode-intro intro-" + introSection.toLowerCase()} role="status" aria-live="polite">
+          <div className="intro-space-grid"/><div className="intro-particles"><i/><i/><i/><i/><i/><i/><i/><i/></div>
+          {introSection === "Code" ? <div className="intro-code-scene">
+            <div className="intro-screen screen-left"><span>const idea =</span><b>"Build something"</b><small>function create() {'{'} ... {'}'}</small></div>
+            <div className="intro-screen screen-right"><span>LIVE PREVIEW</span><b>01&nbsp; 10&nbsp; 11</b><small>Interface · Logic · Output</small></div>
+            <div className="intro-coder"><div className="coder-head"/><div className="coder-body"/><div className="coder-arm arm-left"/><div className="coder-arm arm-right"/></div>
+            <svg className="intro-golden-thread" viewBox="0 0 700 300" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 240 C120 30 190 280 320 145 S510 30 730 100"/></svg>
+            <div className="intro-gold-word">CODE</div>
+          </div> : <div className="intro-generic-scene">
+            <div className="intro-mode-orbit orbit-one"/><div className="intro-mode-orbit orbit-two"/>
+            <div className="intro-mode-symbol">{introSection === "Chat" ? "✦" : introSection === "Build" ? "▧" : introSection === "Research" ? "⌕" : introSection === "Projects" ? "▤" : "⌘"}</div>
+            <div className="intro-floating-panel panel-one"/><div className="intro-floating-panel panel-two"/><div className="intro-floating-panel panel-three"/>
+          </div>}
+          <div className="intro-copy"><span>NEXUS WORKSPACE · INITIALIZING</span><h2>{introSection.toUpperCase()}</h2><p>{({Chat:"Ideas become conversations.",Code:"Think it. Write it. Run it.",Build:"Turn an idea into an application.",Research:"Explore information. Find the signal.",Projects:"Your work, connected in one place.",Academy:"Learn concepts by building and experimenting."} as Record<Section,string>)[introSection]}</p><div className="intro-progress"><i/></div></div>
+        </div>}
         <section className="content">
-          {section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => setSection("Code")} onCreate={() => setSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => setSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => setSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
+          {section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => openSection("Code")} onCreate={() => openSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => setSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => setSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
             <div className="welcome">
               <div className="eyebrow">— YOUR AI CREATION WORKSPACE —</div>
               <div className="hero"><Sparkles size={24} /></div>
               <h1>Make something<br /><em>meaningful.</em></h1>
               <p>Think, learn, code and build — with one workspace that grows with your ideas.</p>
               <div className="cards">{items.slice(1, 5).map(({ name, icon: Icon, hint }) => (
-                <button key={name} onClick={() => setSection(name)}><Icon size={19} /><b>{name}</b><small>{hint}</small></button>
+                <button key={name} onClick={() => openSection(name)}><Icon size={19} /><b>{name}</b><small>{hint}</small></button>
               ))}</div>
               <div className="note"><Activity size={15} /> Chat text is saved in this browser on this device. Image attachments are not retained in local history.</div>
             </div>
