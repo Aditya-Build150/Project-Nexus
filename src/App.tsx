@@ -300,10 +300,12 @@ export default function App() {
             <div className="intro-coder"><div className="coder-head"/><div className="coder-body"/><div className="coder-arm arm-left"/><div className="coder-arm arm-right"/></div>
             <svg className="intro-golden-thread" viewBox="0 0 700 300" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 240 C120 30 190 280 320 145 S510 30 730 100"/></svg>
             <div className="intro-gold-word">CODE</div>
-          </div> : <div className="intro-generic-scene">
-            <div className="intro-mode-orbit orbit-one"/><div className="intro-mode-orbit orbit-two"/>
-            <div className="intro-mode-symbol">{introSection === "Chat" ? "✦" : introSection === "Build" ? "▧" : introSection === "Research" ? "⌕" : introSection === "Projects" ? "▤" : "⌘"}</div>
-            <div className="intro-floating-panel panel-one"/><div className="intro-floating-panel panel-two"/><div className="intro-floating-panel panel-three"/>
+          </div> : <div className={"intro-3d-scene scene-" + introSection.toLowerCase()} aria-hidden="true">
+            {introSection === "Build" ? <div className="build-assembly"><div className="build-foundation"/><div className="build-block block-a"/><div className="build-block block-b"/><div className="build-block block-c"/><div className="build-block block-d"/><div className="build-block block-e"/><div className="build-screen"><i/><i/><i/><b/></div><div className="build-label">APPLICATION / READY</div></div> :
+            introSection === "Chat" ? <div className="chat-neural"><div className="neural-ring ring-a"/><div className="neural-ring ring-b"/><div className="neural-core">N</div><i/><i/><i/><i/><i/><div className="neural-wave"/></div> :
+            introSection === "Research" ? <div className="research-lab"><div className="research-orbit"/><div className="research-doc doc-a"><b>DATA</b><i/><i/><i/></div><div className="research-doc doc-b"><b>INSIGHT</b><i/><i/><i/></div><div className="research-scan"/></div> :
+            introSection === "Projects" ? <div className="project-stack"><div className="project-folder folder-a"><b>PROJECT 01</b><i/><i/></div><div className="project-folder folder-b"><b>PROJECT 02</b><i/><i/></div><div className="project-folder folder-c"><b>WORKSPACE</b><i/><i/></div><div className="project-link link-a"/><div className="project-link link-b"/></div> :
+            <div className="academy-world"><div className="academy-planet"><span/></div><div className="academy-orbit orbit-a"/><div className="academy-orbit orbit-b"/><div className="academy-lesson-node node-a">01</div><div className="academy-lesson-node node-b">02</div><div className="academy-lesson-node node-c">03</div></div>}
           </div>}
           <div className="intro-copy"><span>NEXUS WORKSPACE · INITIALIZING</span><h2>{introSection.toUpperCase()}</h2><p>{({Chat:"Ideas become conversations.",Code:"Think it. Write it. Run it.",Build:"Turn an idea into an application.",Research:"Explore information. Find the signal.",Projects:"Your work, connected in one place.",Academy:"Learn concepts by building and experimenting."} as Record<Section,string>)[introSection]}</p><div className="intro-progress"><i/></div></div>
         </div>}
