@@ -12,6 +12,7 @@ type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
 type AttachedImage = { name: string; mimeType: string; data: string; dataUrl: string };
 type Message = { role: "user" | "assistant"; content: string; image?: AttachedImage; imageNote?: string };
 const CHAT_STORAGE_KEY = "nexus-chat-history-v1";
+const CHAT_THEME_KEY = "nexus-chat-theme-v1";
 function readChatHistory(): Message[] {
   try {
     const saved = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || "[]");
@@ -56,6 +57,8 @@ export default function App() {
   const [accessPassword, setAccessPassword] = useState("");
   const [accessError, setAccessError] = useState("");
   const [accessBusy, setAccessBusy] = useState(false);
+  const [showAppearance, setShowAppearance] = useState(false);
+  const [chatTheme, setChatTheme] = useState<"midnight" | "ocean" | "light">(() => { try { return (localStorage.getItem(CHAT_THEME_KEY) as "midnight" | "ocean" | "light") || "midnight"; } catch { return "midnight"; } });
 
   useEffect(() => {
     try {
@@ -262,7 +265,7 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
+    <div className={"shell nexus-theme-" + chatTheme}>
       <aside className={mobile ? "sidebar open" : "sidebar"}>
         <div className="brand">
           <div className="brandmark"><Sparkles size={19} /></div>
@@ -283,7 +286,8 @@ export default function App() {
           <button className="hamb" onClick={() => setMobile(true)}><Menu size={20} /></button>
           <div className="crumb">Workspace <span>/</span> <b>{section}</b></div>
           {installPrompt && !isInstalled && <button className="install-app" onClick={() => { void installApp(); }}><Download size={14}/> Install app</button>}
-          <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Settings"><Settings2 size={17} /></button></div>
+          <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Appearance settings" aria-expanded={showAppearance} onClick={() => setShowAppearance(value => !value)}><Settings2 size={17} /></button>
+            {showAppearance && <div className="appearance-menu"><b>Chat appearance</b><small>Choose a conversation theme</small>{(["midnight","ocean","light"] as const).map(theme => <button key={theme} className={chatTheme === theme ? "selected" : ""} onClick={() => { setChatTheme(theme); setShowAppearance(false); }}><span className={"theme-swatch " + theme}/>{theme[0].toUpperCase()+theme.slice(1)}{chatTheme === theme && <span className="theme-check">✓</span>}</button>)}</div>}</div>
         </header>
         <section className="content">
           {section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => setSection("Code")} onCreate={() => setSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => setSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => setSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
