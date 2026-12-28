@@ -378,7 +378,6 @@ export default function CinematicIntro({ section, onComplete }: { section: Secti
     return () => {
       window.clearTimeout(finishTimer);
       if (scene && renderer) disposeScene(scene, renderer);
-      if (renderer) renderer.dispose();
     };
   }, [section, replayKey, onComplete]);
 
