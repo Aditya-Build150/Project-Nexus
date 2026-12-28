@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import CodeWorkspace from "./CodeWorkspace";
 import ProjectsPanel from "./ProjectsPanel";
 import BuildPanel from "./BuildPanel";
@@ -6,9 +6,10 @@ import AcademyPanel from "./AcademyPanel";
 import ResearchPanel from "./ResearchPanel";
 import MarkdownMessage from "./MarkdownMessage";
 import CameraCapture from "./CameraCapture";
-import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X, Download } from "lucide-react";
+const CinematicIntro = lazy(() => import("./CinematicIntro"));
+import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, Image, Layers3, Menu, MessageSquare, Microscope, Plus, Puzzle, Settings2, Sparkles, Terminal, X, Download, Upload, WandSparkles, Pencil } from "lucide-react";
 
-type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
+type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy" | "Plugins";
 type AttachedImage = { name: string; mimeType: string; data: string; dataUrl: string };
 type Message = { role: "user" | "assistant"; content: string; image?: AttachedImage; imageNote?: string };
 const CHAT_STORAGE_KEY = "nexus-chat-history-v1";
@@ -38,11 +39,15 @@ const items = [
   { name: "Build" as const, icon: Layers3, hint: "Create applications" },
   { name: "Research" as const, icon: Microscope, hint: "Explore a topic" },
   { name: "Projects" as const, icon: FolderKanban, hint: "Your workspace" },
-  { name: "Academy" as const, icon: BookOpen, hint: "Learn by building" }
+  { name: "Academy" as const, icon: BookOpen, hint: "Learn by building" },
+  { name: "Plugins" as const, icon: Puzzle, hint: "Extend Nexus" }
 ];
 
 export default function App() {
   const [section, setSection] = useState<Section>("Chat");
+  const [introSection, setIntroSection] = useState<Section | null>("Chat");
+  const completeIntro = useCallback(() => setIntroSection(null), []);
+  function openSection(next: Section) { setSection(next); setIntroSection(next); setMobile(false); }
   const [prompt, setPrompt] = useState("");
   const [selectedImage, setSelectedImage] = useState<AttachedImage | null>(null);
   const [showCamera, setShowCamera] = useState(false);
@@ -58,6 +63,9 @@ export default function App() {
   const [accessError, setAccessError] = useState("");
   const [accessBusy, setAccessBusy] = useState(false);
   const [showAppearance, setShowAppearance] = useState(false);
+  const [showPlusMenu, setShowPlusMenu] = useState(false);
+  const [toolNotice, setToolNotice] = useState("");
+  const [imageMode, setImageMode] = useState(false);
   const [chatTheme, setChatTheme] = useState<"midnight" | "ocean" | "light">(() => { try { return (localStorage.getItem(CHAT_THEME_KEY) as "midnight" | "ocean" | "light") || "midnight"; } catch { return "midnight"; } });
 
   useEffect(() => {
@@ -142,6 +150,48 @@ export default function App() {
       .catch(() => { if (active) setApiStatus("offline"); });
     return () => { active = false; };
   }, [accessState]);
+
+
+  async function createImage() {
+    const value = prompt.trim();
+    if (!value || busy) {
+      if (!value) setToolNotice("Describe the image you want to create, then press the arrow.");
+      return;
+    }
+    setError("");
+    setToolNotice("");
+    setBusy(true);
+    try {
+      const response = await fetch(API_URL + "/api/image-generation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: value }),
+        signal: AbortSignal.timeout(120_000)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || `Image generation failed (HTTP ${response.status}).`);
+      if (typeof data.image?.data !== "string" || typeof data.image?.mimeType !== "string") {
+        throw new Error("The image service returned no usable image. Try a different prompt.");
+      }
+      const generatedImage: AttachedImage = {
+        name: "Nexus generated image",
+        mimeType: data.image.mimeType,
+        data: data.image.data,
+        dataUrl: `data:${data.image.mimeType};base64,${data.image.data}`
+      };
+      setMessages(current => [
+        ...current,
+        { role: "user", content: "Create an image: " + value },
+        { role: "assistant", content: data.text || "Image generated.", image: generatedImage }
+      ]);
+      setPrompt("");
+      setImageMode(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not generate the image.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function send(retryExisting = false) {
     const value = prompt.trim();
@@ -236,7 +286,7 @@ export default function App() {
   function newConversation() {
     setShowCamera(false);
     setSelectedImage(null);
-    setSection("Chat");
+    openSection("Chat");
     setMessages([]);
     setError("");
     setMobile(false);
@@ -275,7 +325,7 @@ export default function App() {
         <button className="new" onClick={newConversation}><Plus size={16} /> New conversation</button>
         <div className="navlabel">WORKSPACE</div>
         <nav>{items.map(({ name, icon: Icon, hint }) => (
-          <button key={name} className={section === name ? "nav active" : "nav"} onClick={() => { setSection(name); setMobile(false); }}>
+          <button key={name} className={section === name ? "nav active" : "nav"} onClick={() => openSection(name)}>
             <Icon size={18} /><span>{name}</span><small>{hint}</small>
           </button>
         ))}</nav>
@@ -286,18 +336,20 @@ export default function App() {
           <button className="hamb" onClick={() => setMobile(true)}><Menu size={20} /></button>
           <div className="crumb">Workspace <span>/</span> <b>{section}</b></div>
           {installPrompt && !isInstalled && <button className="install-app" onClick={() => { void installApp(); }}><Download size={14}/> Install app</button>}
+          <button className="replay-intro" type="button" onClick={() => setIntroSection(section)} aria-label={"Replay " + section + " introduction"}>Replay intro</button>
           <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Appearance settings" aria-expanded={showAppearance} onClick={() => setShowAppearance(value => !value)}><Settings2 size={17} /></button>
             {showAppearance && <div className="appearance-menu"><b>Chat appearance</b><small>Choose a conversation theme</small>{(["midnight","ocean","light"] as const).map(theme => <button key={theme} className={chatTheme === theme ? "selected" : ""} onClick={() => { setChatTheme(theme); setShowAppearance(false); }}><span className={"theme-swatch " + theme}/>{theme[0].toUpperCase()+theme.slice(1)}{chatTheme === theme && <span className="theme-check">✓</span>}</button>)}</div>}</div>
         </header>
+        {introSection && <Suspense fallback={<div className="cinematic-intro cinematic-loading">INITIALIZING NEXUS 3D ENGINE…</div>}><CinematicIntro section={introSection} onComplete={completeIntro} /></Suspense>}
         <section className="content">
-          {section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => setSection("Code")} onCreate={() => setSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => setSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => setSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
+          {section === "Plugins" ? <div className="plugins-stage"><div className="plugins-arrival"><div className="plugins-arrival-icon"><Puzzle size={24} /></div><div className="plugins-arrival-copy"><span>THE NEXUS EXTENSION HUB</span><h1>Add your plugins</h1><p>Bring your favourite tools and services into one connected workspace.</p></div><div className="plugins-arrival-mark"><Plus size={22} /></div></div><div className="plugins-stage-note">PLUGIN CONNECTIONS · READY TO BE CONFIGURED</div></div> : section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => openSection("Code")} onCreate={() => openSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => openSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => openSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
             <div className="welcome">
               <div className="eyebrow">— YOUR AI CREATION WORKSPACE —</div>
               <div className="hero"><Sparkles size={24} /></div>
               <h1>Make something<br /><em>meaningful.</em></h1>
               <p>Think, learn, code and build — with one workspace that grows with your ideas.</p>
               <div className="cards">{items.slice(1, 5).map(({ name, icon: Icon, hint }) => (
-                <button key={name} onClick={() => setSection(name)}><Icon size={19} /><b>{name}</b><small>{hint}</small></button>
+                <button key={name} onClick={() => openSection(name)}><Icon size={19} /><b>{name}</b><small>{hint}</small></button>
               ))}</div>
               <div className="note"><Activity size={15} /> Chat text is saved in this browser on this device. Image attachments are not retained in local history.</div>
             </div>
@@ -316,15 +368,26 @@ export default function App() {
         </section>
         <div className="composerwrap">
           {section === "Chat" && <div className="composer">
+            {toolNotice && <div className="tool-notice" role="status">{toolNotice}<button type="button" onClick={() => setToolNotice("")} aria-label="Dismiss">×</button></div>}
             {selectedImage && <div className="image-attachment"><img src={selectedImage.dataUrl} alt="Selected attachment" /><span>{selectedImage.name}</span><button type="button" aria-label="Remove image" onClick={() => setSelectedImage(null)}><X size={15} /></button></div>}
-            <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder="Ask Nexus anything or describe what you want to build..." />
+            <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); imageMode ? createImage() : send(); } }} placeholder={imageMode ? "Describe the image you want to create..." : "Ask Nexus anything or describe what you want to build..."} />
             <div className="composer-actions">
+              <input id="nexus-image-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { void chooseImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+              <input id="nexus-upload-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { void chooseImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+              <div className="plus-tools-wrap">
+                <button type="button" className="attach-button plus-tools-trigger" aria-label="Open attachment tools" aria-expanded={showPlusMenu} onClick={() => { setShowPlusMenu(value => !value); setToolNotice(""); }}><Plus size={17} /><span>Add</span></button>
+                {showPlusMenu && <div className="plus-tools-menu" role="menu" aria-label="Add to chat">
+                  <label role="menuitem" className="plus-tool-item" htmlFor="nexus-image-file" onClick={() => setShowPlusMenu(false)}><Image size={17}/><span><b>Images</b><small>Choose an image from your device</small></span></label>
+                  <label role="menuitem" className="plus-tool-item" htmlFor="nexus-upload-file" onClick={() => setShowPlusMenu(false)}><Upload size={17}/><span><b>Upload</b><small>Attach a supported image file</small></span></label>
+                  <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setShowCamera(true); setToolNotice(""); }}><Camera size={17}/><span><b>Camera</b><small>Capture a photo</small></span></button>
+                  <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); openSection("Plugins"); }}><Puzzle size={17}/><span><b>Plugins</b><small>Open the extension hub</small></span></button>
+                  <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setImageMode(true); setToolNotice("Image creation mode · Describe your image below, then press the arrow."); }}><WandSparkles size={17}/><span><b>Create Image</b><small>Generate an image from a prompt</small></span></button>
+                  <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setToolNotice("Draw is not connected to a drawing canvas in this build yet."); }}><Pencil size={17}/><span><b>Draw</b><small>Open a drawing workspace</small></span></button>
+                </div>}
+              </div>
               <span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : selectedImage ? "Image understanding ready" : "Backend API"}</span>
               <div className="composer-buttons">
-                <input id="nexus-image-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => chooseImage(event.target.files?.[0])} />
-                <label className="attach-button" htmlFor="nexus-image-file" title="Upload image"><ImagePlus size={16} /><span>Image</span></label>
-                <button type="button" className="attach-button" onClick={() => setShowCamera(true)} title="Open high-resolution camera"><Camera size={16} /><span>Camera</span></button>
-                <button disabled={(!prompt.trim() && !selectedImage) || busy} onClick={() => { void send(); }}><ArrowUp size={18} /></button>
+                <button disabled={(!prompt.trim() && !selectedImage) || busy} onClick={() => { imageMode ? void createImage() : void send(); }}><ArrowUp size={18} /></button>
               </div>
             </div>
           </div>}
