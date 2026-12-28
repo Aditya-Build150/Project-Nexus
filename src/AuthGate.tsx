@@ -46,6 +46,7 @@ export default function AuthGate({ children }: Props) {
     } finally { setBusy(false); }
   }
 
+  if (!supabaseConfigured) return <div className="nexus-auth-screen"><div className="nexus-auth-card"><h1>Supabase is not configured</h1><p>Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to the Vercel environment, then redeploy this preview.</p></div></div>;
   if (checking) return <div className="nexus-auth-screen"><div className="nexus-auth-card">Checking your Nexus account…</div></div>;
   if (session) return <>{children}</>;
   return (
