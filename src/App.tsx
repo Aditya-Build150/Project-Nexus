@@ -331,9 +331,19 @@ export default function App() {
             <div className="composer-actions">
               <span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : selectedImage ? "Image understanding ready" : "Backend API"}</span>
               <div className="composer-buttons">
-                <input id="nexus-image-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => chooseImage(event.target.files?.[0])} />
-                <label className="attach-button" htmlFor="nexus-image-file" title="Upload image"><ImagePlus size={16} /><span>Image</span></label>
-                <button type="button" className="attach-button" onClick={() => setShowCamera(true)} title="Open high-resolution camera"><Camera size={16} /><span>Camera</span></button>
+                <input id="nexus-image-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { void chooseImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                <input id="nexus-upload-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { void chooseImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                <div className="plus-tools-wrap">
+                  <button type="button" className="attach-button plus-tools-trigger" aria-label="Open attachment tools" aria-expanded={showPlusMenu} onClick={() => { setShowPlusMenu(value => !value); setToolNotice(""); }}><Plus size={17} /><span>Add</span></button>
+                  {showPlusMenu && <div className="plus-tools-menu" role="menu" aria-label="Add to chat">
+                    <label role="menuitem" className="plus-tool-item" htmlFor="nexus-image-file" onClick={() => setShowPlusMenu(false)}><Image size={17}/><span><b>Images</b><small>Choose an image from your device</small></span></label>
+                    <label role="menuitem" className="plus-tool-item" htmlFor="nexus-upload-file" onClick={() => setShowPlusMenu(false)}><Upload size={17}/><span><b>Upload</b><small>Attach a supported image file</small></span></label>
+                    <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setShowCamera(true); setToolNotice(""); }}><Camera size={17}/><span><b>Camera</b><small>Capture a photo</small></span></button>
+                    <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); openSection("Plugins"); }}><Puzzle size={17}/><span><b>Plugins</b><small>Open the extension hub</small></span></button>
+                    <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setToolNotice("Create Image is not connected to an image-generation service in this build yet."); }}><WandSparkles size={17}/><span><b>Create Image</b><small>Generate an image from a prompt</small></span></button>
+                    <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setToolNotice("Draw is not connected to a drawing canvas in this build yet."); }}><Pencil size={17}/><span><b>Draw</b><small>Open a drawing workspace</small></span></button>
+                  </div>}
+                </div>
                 <button disabled={(!prompt.trim() && !selectedImage) || busy} onClick={() => { void send(); }}><ArrowUp size={18} /></button>
               </div>
             </div>
