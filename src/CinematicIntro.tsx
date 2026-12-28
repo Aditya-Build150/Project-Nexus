@@ -272,7 +272,8 @@ const details: Record<Section, { number: string; eyebrow: string; tagline: strin
   Build: { number: "03 / 06", eyebrow: "MODULAR ASSEMBLY ENGINE", tagline: "Turn Ideas Into Reality" },
   Research: { number: "04 / 06", eyebrow: "DATA SYNTHESIS MATRIX", tagline: "Explore Beyond What You Know" },
   Projects: { number: "05 / 06", eyebrow: "EXECUTIVE WORKSPACE", tagline: "Your Ideas. Your Progress. Your Workspace." },
-  Academy: { number: "06 / 06", eyebrow: "KNOWLEDGE SPHERE", tagline: "Learn. Experiment. Build." },\n  Plugins: { number: "07 / 07", eyebrow: "NEXUS EXTENSION HUB", tagline: "Connect the Tools You Use." },
+  Academy: { number: "06 / 06", eyebrow: "KNOWLEDGE SPHERE", tagline: "Learn. Experiment. Build." },
+  Plugins: { number: "07 / 07", eyebrow: "NEXUS EXTENSION HUB", tagline: "Connect the Tools You Use." },
 };
 
 export default function CinematicIntro({ section, onComplete }: { section: Section; onComplete: () => void }) {
