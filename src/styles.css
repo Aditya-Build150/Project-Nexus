@@ -433,16 +433,16 @@
 /* Five-second cinematic transition between Nexus workspace modes */
 .nexus-mode-intro{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#092f4b 0%,#041526 48%,#010711 100%);animation:intro-screen-in .28s ease-out both;color:#e9fbff}
 .nexus-mode-intro:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 20%,#27cfff0b 48%,transparent 72%);animation:intro-scan 1.5s ease-in-out both}
-@keyframes intro-screen-in{from{opacity:0;filter:blur(8px)}to{opacity:1;filter:blur(0)}}
+@keyframes intro-screen-in{from{opacity:0}to{opacity:1}}
 @keyframes intro-scan{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 .intro-space-grid{position:absolute;inset:0;opacity:.2;background-image:linear-gradient(#39d9ff17 1px,transparent 1px),linear-gradient(90deg,#39d9ff17 1px,transparent 1px);background-size:55px 55px;transform:perspective(500px) rotateX(62deg) scale(1.8) translateY(20%);transform-origin:center bottom;mask-image:linear-gradient(transparent,#000 40%,#000)}
 .intro-particles{position:absolute;inset:0;pointer-events:none}.intro-particles i{position:absolute;width:3px;height:3px;border-radius:50%;background:#60eaff;box-shadow:0 0 12px #1acfff;animation:intro-drift 2.8s ease-in-out infinite alternate}.intro-particles i:nth-child(1){left:12%;top:24%}.intro-particles i:nth-child(2){left:80%;top:18%;animation-delay:.3s}.intro-particles i:nth-child(3){left:22%;top:75%;animation-delay:.6s}.intro-particles i:nth-child(4){left:88%;top:70%;animation-delay:.9s}.intro-particles i:nth-child(5){left:50%;top:12%;animation-delay:.4s}.intro-particles i:nth-child(6){left:66%;top:82%;animation-delay:.8s}.intro-particles i:nth-child(7){left:35%;top:36%;animation-delay:1s}.intro-particles i:nth-child(8){left:73%;top:48%;animation-delay:.2s}
 @keyframes intro-drift{from{transform:translate3d(0,15px,0);opacity:.25}to{transform:translate3d(0,-25px,0);opacity:1}}
 .intro-code-scene{position:absolute;width:min(760px,94vw);height:min(440px,57vh);top:calc(50% - 175px);left:50%;transform:translateX(-50%);perspective:900px}
-.intro-screen{position:absolute;display:grid;gap:9px;width:220px;height:118px;padding:17px;border:1px solid #40dcff9c;border-radius:10px;background:linear-gradient(145deg,#0d5275c9,#06182beF);box-shadow:0 0 30px #00c8ff3b,inset 0 0 25px #4eeaff16;color:#9eefff;backdrop-filter:blur(8px);font:10px 'DM Mono';animation:intro-screen-float 2.2s ease-in-out infinite alternate}
+.intro-screen{position:absolute;display:grid;gap:9px;width:220px;height:118px;padding:17px;border:1px solid #40dcff9c;border-radius:10px;background:linear-gradient(145deg,#0d5275c9,#06182beF);box-shadow:0 0 18px #00c8ff28,inset 0 0 14px #4eeaff10;color:#9eefff;font:10px 'DM Mono';animation:intro-screen-float 2.2s ease-in-out infinite alternate}
 .intro-screen span{font-size:9px;letter-spacing:1.5px;color:#58dfff}.intro-screen b{font-size:14px;color:#d7faff}.intro-screen small{font-size:9px;color:#72a9c4}.screen-left{left:7%;top:18%;transform:rotateY(18deg) rotateX(7deg);animation-delay:.2s}.screen-right{right:6%;top:27%;transform:rotateY(-18deg) rotateX(7deg);animation-delay:.6s}
 @keyframes intro-screen-float{from{translate:0 0}to{translate:0 -17px}}
-.intro-coder{position:absolute;left:50%;bottom:0;width:190px;height:245px;transform:translateX(-50%);filter:drop-shadow(0 0 25px #00bfff44);animation:intro-coder-rise .65s cubic-bezier(.2,.8,.2,1) both}
+.intro-coder{position:absolute;left:50%;bottom:0;width:190px;height:245px;transform:translateX(-50%);animation:intro-coder-rise .65s cubic-bezier(.2,.8,.2,1) both}
 @keyframes intro-coder-rise{from{opacity:0;translate:0 45px}to{opacity:1;translate:0 0}}
 .coder-head{position:absolute;left:73px;top:10px;width:48px;height:56px;border-radius:48% 48% 42% 42%;background:linear-gradient(135deg,#7acde0,#183d5d 72%);border:1px solid #80eaff88;box-shadow:0 0 20px #1acfff3d}
 .coder-head:after{content:"";position:absolute;left:0;right:0;top:17px;height:15px;background:#07192c;border-top:2px solid #5ae7ff;transform:skewY(-9deg)}
@@ -450,9 +450,9 @@
 .coder-arm{position:absolute;top:92px;width:90px;height:17px;border:1px solid #59e7ff88;border-radius:20px;background:linear-gradient(90deg,#1b5575,#0a2039);transform-origin:12px center}
 .arm-left{left:8px;transform:rotate(27deg);animation:intro-type-left .55s ease-in-out infinite alternate}.arm-right{right:5px;transform:rotate(151deg);animation:intro-type-right .48s ease-in-out infinite alternate}
 @keyframes intro-type-left{to{transform:rotate(42deg) translateY(5px)}}@keyframes intro-type-right{to{transform:rotate(137deg) translateY(-5px)}}
-.intro-golden-thread{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:4;pointer-events:none}.intro-golden-thread path{fill:none;stroke:#ffd66a;stroke-width:2.8;stroke-linecap:round;stroke-dasharray:1100;stroke-dashoffset:1100;filter:drop-shadow(0 0 7px #ffbd38);animation:intro-thread-write 1.35s cubic-bezier(.2,.75,.2,1) 1.2s forwards}
+.intro-golden-thread{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:4;pointer-events:none}.intro-golden-thread path{fill:none;stroke:#ffd66a;stroke-width:2.8;stroke-linecap:round;stroke-dasharray:1100;stroke-dashoffset:1100;animation:intro-thread-write 1.35s cubic-bezier(.2,.75,.2,1) 1.2s forwards}
 @keyframes intro-thread-write{to{stroke-dashoffset:0}}
-.intro-gold-word{position:absolute;z-index:5;left:50%;top:52%;transform:translate(-50%,-50%) scale(.72);font:700 clamp(58px,12vw,112px)/1 'Space Grotesk';letter-spacing:.2em;padding-left:.2em;color:#ffe29a;text-shadow:0 0 8px #ffcb50,0 0 28px #f6a51a,0 0 65px #e99a1b;opacity:0;animation:intro-gold-reveal .7s cubic-bezier(.15,.8,.2,1) 2.45s forwards}
+.intro-gold-word{position:absolute;z-index:5;left:50%;top:52%;transform:translate(-50%,-50%) scale(.72);font:700 clamp(58px,12vw,112px)/1 'Space Grotesk';letter-spacing:.2em;padding-left:.2em;color:#ffe29a;text-shadow:0 0 7px #ffcb50,0 0 18px #f6a51a;opacity:0;animation:intro-gold-reveal .7s cubic-bezier(.15,.8,.2,1) 2.45s forwards}
 @keyframes intro-gold-reveal{to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 .intro-copy{position:absolute;z-index:10;left:20px;right:20px;bottom:9%;text-align:center;animation:intro-copy-in .45s ease-out .15s both}
 @keyframes intro-copy-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
@@ -465,7 +465,7 @@
 .intro-mode-orbit{position:absolute;width:230px;height:230px;border:1px solid #44dfff4d;border-radius:50%;box-shadow:0 0 28px #00cfff15;animation:intro-orbit-spin 4s linear infinite}.orbit-two{width:310px;height:130px;transform:rotateX(68deg);border-color:#f4c35b55;animation-direction:reverse}
 @keyframes intro-orbit-spin{to{rotate:360deg}}
 .intro-floating-panel{position:absolute;width:95px;height:62px;border:1px solid #5ce9ff88;border-radius:7px;background:linear-gradient(145deg,#155a7b,#071a30);box-shadow:0 0 20px #00cfff44;animation:intro-panel-float 1.8s ease-in-out infinite alternate}.panel-one{left:2%;top:15%;transform:rotateY(25deg) rotateZ(-12deg)}.panel-two{right:1%;top:22%;transform:rotateY(-25deg) rotateZ(12deg);animation-delay:.4s}.panel-three{left:38%;bottom:1%;width:130px;height:45px;animation-delay:.8s}
-@keyframes intro-panel-float{to{translate:0 -16px;filter:brightness(1.5)}}
+@keyframes intro-panel-float{to{translate:0 -12px}}
 .intro-research .intro-mode-symbol{border-color:#a78bfa;background:linear-gradient(145deg,#44357b,#101a39);box-shadow:0 0 55px #a78bfa55}.intro-build .intro-mode-symbol{border-color:#65e8bd}.intro-projects .intro-mode-symbol{border-color:#ffc86b}
 @media(max-width:650px){.intro-code-scene{top:calc(50% - 120px);height:340px}.intro-screen{width:155px;height:92px;padding:11px;gap:5px}.screen-left{left:0;top:14%}.screen-right{right:0;top:23%}.intro-coder{transform:translateX(-50%) scale(.82);transform-origin:bottom}.intro-copy{bottom:8%}.intro-generic-scene{top:40%;scale:.82}}
 @media(prefers-reduced-motion:reduce){.nexus-mode-intro *{animation-duration:.01ms!important;animation-iteration-count:1!important}}
