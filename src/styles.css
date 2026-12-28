@@ -891,3 +891,83 @@
 @media(prefers-reduced-motion:reduce) {
   .plus-tools-menu { animation: none; }
 }
+
+
+/* Isolate the chat attachment menu from global button and label styles */
+.composer .plus-tools-wrap{position:relative;flex:0 0 auto;min-width:0}
+.composer .plus-tools-menu{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr);
+  gap:4px;
+  box-sizing:border-box;
+  width: min(360px, calc(100vw - 32px));
+  max-width:calc(100vw - 32px);
+  padding:9px;
+}
+.composer .plus-tools-menu .plus-tool-item{
+  position:relative!important;
+  inset:auto!important;
+  display:grid!important;
+  grid-template-columns:24px minmax(0,1fr);
+  align-items:center;
+  justify-content:start;
+  gap:12px;
+  width:100%!important;
+  min-width:0;
+  min-height:54px;
+  height:auto!important;
+  box-sizing:border-box;
+  margin:0!important;
+  padding:9px 11px!important;
+  border:0!important;
+  border-radius:10px;
+  background:transparent!important;
+  color:#9ceef6;
+  text-align:left!important;
+  white-space:normal!important;
+  transform:none;
+  box-shadow:none!important;
+  font:inherit;
+  cursor:pointer;
+}
+.composer .plus-tools-menu .plus-tool-item:hover,
+.composer .plus-tools-menu .plus-tool-item:focus-visible{
+  background:rgba(0,207,239,.11)!important;
+  transform:translateX(2px);
+  outline:none;
+}
+.composer .plus-tools-menu .plus-tool-item>svg{
+  display:block!important;
+  width:19px!important;
+  height:19px!important;
+  min-width:19px;
+  flex:none;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  color:#79eaf2;
+}
+.composer .plus-tools-menu .plus-tool-item>span{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr);
+  min-width:0;
+  gap:3px;
+  overflow:visible;
+}
+.composer .plus-tools-menu .plus-tool-item b{
+  display:block!important;
+  margin:0!important;
+  color:#eafaff!important;
+  font-size:12px!important;
+  line-height:1.35!important;
+  white-space:normal!important;
+}
+.composer .plus-tools-menu .plus-tool-item small{
+  display:block!important;
+  margin:0!important;
+  color:#91a8b9!important;
+  font-size:10px!important;
+  line-height:1.4!important;
+  white-space:normal!important;
+}
