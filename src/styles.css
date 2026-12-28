@@ -626,11 +626,30 @@
 .conversation article.user b { color: #b8eaff; }
 .conversation article p { line-height: 1.75; }
 .composerwrap {
+  position: fixed;
+  z-index: 20;
   left: 252px;
-  bottom: 16px;
+  right: 0;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
   padding: 0 28px;
   background: transparent;
   pointer-events: none;
+}
+.composerwrap .disclaimer {
+  max-width: 790px;
+  margin: 10px auto 0;
+  text-align: center;
+  color: #71899b;
+  text-shadow: 0 2px 12px rgba(0,0,0,.5);
+}
+.composer {
+  animation: composer-float-in .65s cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes composer-float-in {
+  from { opacity: 0; transform: translateY(18px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .composer {
   max-width: 790px;
@@ -667,7 +686,7 @@
   .content:has(.conversation) { padding: 28px 14px 190px; }
   .conversation { gap: 17px; }
   .conversation article { max-width: 94%; padding: 14px 15px; border-radius: 16px; }
-  .composerwrap { left: 0; bottom: 10px; padding: 0 12px; }
+  .composerwrap { left: 0; right: 0; top: 50%; bottom: auto; padding: 0 12px; }
   .composer { border-radius: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
