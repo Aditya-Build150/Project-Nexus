@@ -298,14 +298,14 @@ export default function CinematicIntro({ section, onComplete }: { section: Secti
     let update: UpdateScene | null = null;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mobileDevice = window.matchMedia("(max-width: 760px)").matches;
-    const duration = reducedMotion ? 900 : 5000;
+    const duration = reducedMotion ? 500 : 2200;
 
     const finish = () => {
       if (completed) return;
       completed = true;
       setExiting(true);
       window.clearTimeout(finishTimer);
-      finishTimer = window.setTimeout(onComplete, 450);
+      finishTimer = window.setTimeout(onComplete, 250);
     };
 
     if (!reducedMotion) {
@@ -408,6 +408,6 @@ export default function CinematicIntro({ section, onComplete }: { section: Secti
   function finishFromButton() {
     setExiting(true);
     if (skipTimer.current !== null) window.clearTimeout(skipTimer.current);
-    skipTimer.current = window.setTimeout(onComplete, 450);
+    skipTimer.current = window.setTimeout(onComplete, 250);
   }
 }
