@@ -279,6 +279,8 @@ export default function CinematicIntro({ section, onComplete }: { section: Secti
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [replayKey, setReplayKey] = useState(0);
   const [exiting, setExiting] = useState(false);
+  const skipTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (skipTimer.current !== null) window.clearTimeout(skipTimer.current); }, []);
   const meta = details[section];
 
   useEffect(() => {
@@ -405,6 +407,7 @@ export default function CinematicIntro({ section, onComplete }: { section: Secti
 
   function finishFromButton() {
     setExiting(true);
-    onComplete();
+    if (skipTimer.current !== null) window.clearTimeout(skipTimer.current);
+    skipTimer.current = window.setTimeout(onComplete, 450);
   }
 }
