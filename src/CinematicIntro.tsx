@@ -369,7 +369,7 @@ export default function CinematicIntro({ section, onComplete }: { section: Secti
         };
       } catch (error) {
         console.warn("Nexus 3D intro unavailable; using the lightweight fallback.", error);
-        if (renderer) renderer.dispose();
+        (renderer as unknown as THREE.WebGLRenderer | null)?.dispose();
         renderer = null;
       }
     }
