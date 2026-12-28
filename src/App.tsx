@@ -7,9 +7,9 @@ import ResearchPanel from "./ResearchPanel";
 import MarkdownMessage from "./MarkdownMessage";
 import CameraCapture from "./CameraCapture";
 const CinematicIntro = lazy(() => import("./CinematicIntro"));
-import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X, Download } from "lucide-react";
+import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, Layers3, Menu, MessageSquare, Microscope, Plus, Puzzle, Settings2, Sparkles, Terminal, X, Download } from "lucide-react";
 
-type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
+type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy" | "Plugins";
 type AttachedImage = { name: string; mimeType: string; data: string; dataUrl: string };
 type Message = { role: "user" | "assistant"; content: string; image?: AttachedImage; imageNote?: string };
 const CHAT_STORAGE_KEY = "nexus-chat-history-v1";
@@ -39,7 +39,8 @@ const items = [
   { name: "Build" as const, icon: Layers3, hint: "Create applications" },
   { name: "Research" as const, icon: Microscope, hint: "Explore a topic" },
   { name: "Projects" as const, icon: FolderKanban, hint: "Your workspace" },
-  { name: "Academy" as const, icon: BookOpen, hint: "Learn by building" }
+  { name: "Academy" as const, icon: BookOpen, hint: "Learn by building" },
+  { name: "Plugins" as const, icon: Puzzle, hint: "Extend Nexus" }
 ];
 
 export default function App() {
@@ -296,7 +297,7 @@ export default function App() {
         </header>
         {introSection && <Suspense fallback={<div className="cinematic-intro cinematic-loading">INITIALIZING NEXUS 3D ENGINE…</div>}><CinematicIntro section={introSection} onComplete={completeIntro} /></Suspense>}
         <section className="content">
-          {section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => openSection("Code")} onCreate={() => openSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => openSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => openSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
+          {section === "Plugins" ? <div className="plugins-stage"><div className="plugins-arrival"><div className="plugins-arrival-icon"><Puzzle size={24} /></div><div className="plugins-arrival-copy"><span>THE NEXUS EXTENSION HUB</span><h1>Add your plugins</h1><p>Bring your favourite tools and services into one connected workspace.</p></div><div className="plugins-arrival-mark"><Plus size={22} /></div></div><div className="plugins-stage-note">PLUGIN CONNECTIONS · READY TO BE CONFIGURED</div></div> : section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => openSection("Code")} onCreate={() => openSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => openSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => openSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
             <div className="welcome">
               <div className="eyebrow">— YOUR AI CREATION WORKSPACE —</div>
               <div className="hero"><Sparkles size={24} /></div>
