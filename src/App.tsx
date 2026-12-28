@@ -65,6 +65,7 @@ export default function App() {
   const [showAppearance, setShowAppearance] = useState(false);
   const [showPlusMenu, setShowPlusMenu] = useState(false);
   const [toolNotice, setToolNotice] = useState("");
+  const [imageMode, setImageMode] = useState(false);
   const [chatTheme, setChatTheme] = useState<"midnight" | "ocean" | "light">(() => { try { return (localStorage.getItem(CHAT_THEME_KEY) as "midnight" | "ocean" | "light") || "midnight"; } catch { return "midnight"; } });
 
   useEffect(() => {
@@ -149,6 +150,48 @@ export default function App() {
       .catch(() => { if (active) setApiStatus("offline"); });
     return () => { active = false; };
   }, [accessState]);
+
+
+  async function createImage() {
+    const value = prompt.trim();
+    if (!value || busy) {
+      if (!value) setToolNotice("Describe the image you want to create, then press the arrow.");
+      return;
+    }
+    setError("");
+    setToolNotice("");
+    setBusy(true);
+    try {
+      const response = await fetch(API_URL + "/api/image-generation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: value }),
+        signal: AbortSignal.timeout(120_000)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || `Image generation failed (HTTP ${response.status}).`);
+      if (typeof data.image?.data !== "string" || typeof data.image?.mimeType !== "string") {
+        throw new Error("The image service returned no usable image. Try a different prompt.");
+      }
+      const generatedImage: AttachedImage = {
+        name: "Nexus generated image",
+        mimeType: data.image.mimeType,
+        data: data.image.data,
+        dataUrl: `data:${data.image.mimeType};base64,${data.image.data}`
+      };
+      setMessages(current => [
+        ...current,
+        { role: "user", content: "Create an image: " + value },
+        { role: "assistant", content: data.text || "Image generated.", image: generatedImage }
+      ]);
+      setPrompt("");
+      setImageMode(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not generate the image.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function send(retryExisting = false) {
     const value = prompt.trim();
@@ -327,7 +370,7 @@ export default function App() {
           {section === "Chat" && <div className="composer">
             {toolNotice && <div className="tool-notice" role="status">{toolNotice}<button type="button" onClick={() => setToolNotice("")} aria-label="Dismiss">×</button></div>}
             {selectedImage && <div className="image-attachment"><img src={selectedImage.dataUrl} alt="Selected attachment" /><span>{selectedImage.name}</span><button type="button" aria-label="Remove image" onClick={() => setSelectedImage(null)}><X size={15} /></button></div>}
-            <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder="Ask Nexus anything or describe what you want to build..." />
+            <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); imageMode ? createImage() : send(); } }} placeholder={imageMode ? "Describe the image you want to create..." : "Ask Nexus anything or describe what you want to build..."} />
             <div className="composer-actions">
               <input id="nexus-image-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { void chooseImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
               <input id="nexus-upload-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { void chooseImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
@@ -338,13 +381,13 @@ export default function App() {
                   <label role="menuitem" className="plus-tool-item" htmlFor="nexus-upload-file" onClick={() => setShowPlusMenu(false)}><Upload size={17}/><span><b>Upload</b><small>Attach a supported image file</small></span></label>
                   <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setShowCamera(true); setToolNotice(""); }}><Camera size={17}/><span><b>Camera</b><small>Capture a photo</small></span></button>
                   <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); openSection("Plugins"); }}><Puzzle size={17}/><span><b>Plugins</b><small>Open the extension hub</small></span></button>
-                  <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setToolNotice("Create Image is not connected to an image-generation service in this build yet."); }}><WandSparkles size={17}/><span><b>Create Image</b><small>Generate an image from a prompt</small></span></button>
+                  <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setImageMode(true); setToolNotice("Image creation mode · Describe your image below, then press the arrow."); }}><WandSparkles size={17}/><span><b>Create Image</b><small>Generate an image from a prompt</small></span></button>
                   <button type="button" role="menuitem" className="plus-tool-item" onClick={() => { setShowPlusMenu(false); setToolNotice("Draw is not connected to a drawing canvas in this build yet."); }}><Pencil size={17}/><span><b>Draw</b><small>Open a drawing workspace</small></span></button>
                 </div>}
               </div>
               <span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : selectedImage ? "Image understanding ready" : "Backend API"}</span>
               <div className="composer-buttons">
-                <button disabled={(!prompt.trim() && !selectedImage) || busy} onClick={() => { void send(); }}><ArrowUp size={18} /></button>
+                <button disabled={(!prompt.trim() && !selectedImage) || busy} onClick={() => { imageMode ? void createImage() : void send(); }}><ArrowUp size={18} /></button>
               </div>
             </div>
           </div>}
