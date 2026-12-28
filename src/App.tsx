@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import CodeWorkspace from "./CodeWorkspace";
 import ProjectsPanel from "./ProjectsPanel";
 import BuildPanel from "./BuildPanel";
@@ -6,7 +6,7 @@ import AcademyPanel from "./AcademyPanel";
 import ResearchPanel from "./ResearchPanel";
 import MarkdownMessage from "./MarkdownMessage";
 import CameraCapture from "./CameraCapture";
-import CinematicIntro from "./CinematicIntro";
+const CinematicIntro = lazy(() => import("./CinematicIntro"));
 import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X, Download } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
@@ -294,7 +294,7 @@ export default function App() {
           <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Appearance settings" aria-expanded={showAppearance} onClick={() => setShowAppearance(value => !value)}><Settings2 size={17} /></button>
             {showAppearance && <div className="appearance-menu"><b>Chat appearance</b><small>Choose a conversation theme</small>{(["midnight","ocean","light"] as const).map(theme => <button key={theme} className={chatTheme === theme ? "selected" : ""} onClick={() => { setChatTheme(theme); setShowAppearance(false); }}><span className={"theme-swatch " + theme}/>{theme[0].toUpperCase()+theme.slice(1)}{chatTheme === theme && <span className="theme-check">✓</span>}</button>)}</div>}</div>
         </header>
-        {introSection && <CinematicIntro section={introSection} onComplete={completeIntro} />}
+        {introSection && <Suspense fallback={<div className="cinematic-intro cinematic-loading">INITIALIZING NEXUS 3D ENGINE…</div>}><CinematicIntro section={introSection} onComplete={completeIntro} /></Suspense>}
         <section className="content">
           {section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => openSection("Code")} onCreate={() => openSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => openSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => openSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
             <div className="welcome">
