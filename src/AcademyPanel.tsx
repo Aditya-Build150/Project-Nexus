@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Bot, Check, CheckCircle2, ChevronLeft, ChevronRight, Code2, Eye, Lightbulb, LockKeyhole, Palette, Play, RotateCcw, Send, Sparkles, Target, Zap } from "lucide-react";
+import { Bot, Check, CheckCircle2, ChevronLeft, ChevronRight, Code2, Eye, Lightbulb, Palette, Send, Sparkles, Target, Zap } from "lucide-react";
 import { createProject, setActiveProject, type ProjectFile } from "./project-store";
 
 type Props = { onOpen: () => void };
