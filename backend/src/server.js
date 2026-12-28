@@ -426,6 +426,58 @@ async function generateVisionResponse(messages, timeZone, image) {
   return callGemini(contents, { maxOutputTokens: 2048, temperature: 0.35 }, instruction);
 }
 
+
+const GEMINI_IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image";
+
+async function generateImageWithGemini(prompt) {
+  if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 2_000) {
+    throw providerError("Describe the image in 1–2,000 characters.", 400, "INVALID_IMAGE_PROMPT");
+  }
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw providerError("Image generation is not configured. Add GEMINI_API_KEY to the backend environment.", 503, "AI_PROVIDER_NOT_CONFIGURED");
+  }
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_IMAGE_MODEL)}:generateContent`;
+  let upstream;
+  try {
+    upstream = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt.trim() }] }],
+        generationConfig: {
+          responseModalities: ["IMAGE", "TEXT"],
+          imageConfig: { aspectRatio: "1:1", imageSize: "1K" }
+        }
+      }),
+      signal: AbortSignal.timeout(110_000)
+    });
+  } catch (error) {
+    throw providerError(error?.name === "TimeoutError" || error?.name === "AbortError"
+      ? "Image generation timed out. Try again."
+      : "Could not reach the Gemini image-generation service.", 504, "IMAGE_PROVIDER_UNAVAILABLE");
+  }
+  const payload = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) {
+    const status = upstream.status === 429 ? 429 : upstream.status >= 500 ? 503 : 502;
+    throw providerError(payload.error?.message || `Gemini image generation failed with HTTP ${upstream.status}.`, status, "IMAGE_GENERATION_FAILED");
+  }
+  const parts = payload.candidates?.[0]?.content?.parts || [];
+  const imagePart = parts.find(part => part.inlineData?.data && part.inlineData?.mimeType?.startsWith("image/"));
+  if (!imagePart) {
+    const blocked = payload.candidates?.[0]?.finishReason;
+    throw providerError(blocked
+      ? `The image service did not return an image (finish reason: ${blocked}). Try a different prompt.`
+      : "The image service returned no image. Try again.", 502, "IMAGE_OUTPUT_MISSING");
+  }
+  return {
+    image: { mimeType: imagePart.inlineData.mimeType, data: imagePart.inlineData.data },
+    text: parts.filter(part => typeof part.text === "string").map(part => part.text).join("\n").trim(),
+    model: payload.modelVersion || GEMINI_IMAGE_MODEL
+  };
+}
+
+
 function languageForFile(name) {
   const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
   return ({ ".js": "JavaScript", ".ts": "TypeScript", ".py": "Python", ".html": "HTML", ".css": "CSS" })[ext] || null;
@@ -564,7 +616,7 @@ export function createNexusServer() {
         model: process.env.GEMINI_API_KEY ? GEMINI_MODEL : null,
         product: "Project Nexus",
         creator: "Aditya Anmol",
-        capabilities: { chat: true, codeDiagnostics: true, projectBuild: true, liveResearch: true, liveNews: true, academicResearch: true, liveWeather: true, imageUnderstanding: true, imageGeneration: false, isolatedExecution: false, browserSandbox: true, pwaInstallable: true, desktopApp: false }
+        capabilities: { chat: true, codeDiagnostics: true, projectBuild: true, liveResearch: true, liveNews: true, academicResearch: true, liveWeather: true, imageUnderstanding: true, imageGeneration: Boolean(process.env.GEMINI_API_KEY), isolatedExecution: false, browserSandbox: true, pwaInstallable: true, desktopApp: false }
       });
       return;
     }
@@ -637,6 +689,20 @@ export function createNexusServer() {
     if (request.method === "GET" && url.pathname === "/api/time") {
       const timeContext = getTimeContext(url.searchParams.get("timezone") || "Asia/Kolkata");
       sendJson(response, 200, { ok: true, ...timeContext });
+      return;
+    }
+
+
+    if (request.method === "POST" && url.pathname === "/api/image-generation") {
+      try {
+        const body = await readJson(request);
+        const generated = await generateImageWithGemini(body.prompt);
+        sendJson(response, 200, { ok: true, image: generated.image, text: generated.text, provider: "gemini", model: generated.model });
+      } catch (error) {
+        sendJson(response, error.statusCode || 500, {
+          error: { code: error.code || "IMAGE_GENERATION_FAILED", message: error.message || "The image could not be generated." }
+        });
+      }
       return;
     }
 
