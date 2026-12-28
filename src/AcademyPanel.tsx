@@ -1,187 +1,73 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Bot, CheckCircle2, ChevronRight, Code2, Send } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Bot, Check, CheckCircle2, ChevronLeft, ChevronRight, Code2, Eye, Lightbulb, LockKeyhole, Palette, Play, RotateCcw, Send, Sparkles, Target, Zap } from "lucide-react";
 import { createProject, setActiveProject, type ProjectFile } from "./project-store";
 
 type Props = { onOpen: () => void };
-type Pace = "Beginner" | "Guided" | "Challenge";
-type AcademyProgress = { level: Pace; step: number; completed: number[]; quizPassed: number[] };
-
-const STORAGE_KEY = "nexus-academy-progress-v1";
-const lessons = [
-  { title: "Understand the project", goal: "A web page combines structure, styling and behaviour.", task: "Identify what HTML, CSS and JavaScript each control.", check: "HTML describes content, CSS controls appearance, and JavaScript adds behaviour.", hint: "Think of HTML as the page skeleton, CSS as its presentation, and JavaScript as its behaviour.", quiz: { question: "Which technology controls the visual appearance of a web page?", options: ["HTML", "CSS", "JavaScript"], answer: 1, explanation: "CSS controls colours, spacing, typography and layout." } },
-  { title: "Build the structure", goal: "HTML elements give a page its structure and meaning.", task: "Create a heading, a paragraph and a button in index.html.", check: "Use semantic elements where possible and give the page a clear title.", hint: "Start with a main element, then add a heading, paragraph and button inside it.", quiz: { question: "Which HTML element represents the main top-level heading?", options: ["<p>", "<h1>", "<button>"], answer: 1, explanation: "The h1 element represents the page's primary heading." } },
-  { title: "Style the page", goal: "CSS rules select elements and apply visual properties.", task: "Change the page background, spacing, font and button style.", check: "Keep contrast readable and use a consistent spacing system.", hint: "Use a selector such as body or button, followed by declarations inside braces.", quiz: { question: "In CSS, what does padding change?", options: ["Space inside an element's border", "The HTML page title", "The order of JavaScript files"], answer: 0, explanation: "Padding creates space between an element's content and its border." } },
-  { title: "Add interaction", goal: "JavaScript can respond to user events.", task: "Add a click event listener that updates a message on the page.", check: "Select the button, listen for click, then update a text element.", hint: "Use querySelector to find both elements, then addEventListener with the click event.", quiz: { question: "Which method registers a click handler on a button?", options: ["addEventListener", "querySelectorAll", "JSON.stringify"], answer: 0, explanation: "addEventListener attaches a function to an event such as click." } },
-  { title: "Review and test", goal: "A working project should be checked, not just assumed correct.", task: "Read diagnostics, run your project and check the expected interaction.", check: "Static diagnostics help find issues but do not prove the whole app works.", hint: "Check syntax first, then verify expected behaviour in a browser.", quiz: { question: "What does a static code check tell you?", options: ["It proves the app has no bugs", "It can detect certain code issues without running the program", "It guarantees the app is secure"], answer: 1, explanation: "Static analysis finds selected patterns and errors, but it cannot prove total correctness." } },
-  { title: "JavaScript variables", goal: "Variables give names to values that a program uses.", task: "Create const and let variables, then display their values in the console.", check: "Use const when you do not reassign a binding and let when reassignment is needed.", hint: "Try const projectName = 'Nexus' and let score = 0.", quiz: { question: "Which declaration is intended for a value that will not be reassigned?", options: ["const", "let", "while"], answer: 0, explanation: "const prevents reassignment of the variable binding." } },
-  { title: "Functions and parameters", goal: "Functions package reusable instructions and can accept inputs.", task: "Write a function that accepts two numbers and returns their sum.", check: "A return statement sends a value back to the caller.", hint: "Try function add(a, b) { return a + b; }.", quiz: { question: "What does return do inside a function?", options: ["Repeats the function", "Sends a value back to the caller", "Creates a CSS rule"], answer: 1, explanation: "return ends the function and provides its result to the caller." } },
-  { title: "Arrays and loops", goal: "Arrays store ordered collections, and loops repeat work.", task: "Create an array of three tasks and use a loop to print each one.", check: "Array indexes start at zero in JavaScript.", hint: "Use const tasks = ['read', 'code', 'review'] and a for...of loop.", quiz: { question: "What is the index of the first item in a JavaScript array?", options: ["0", "1", "-1"], answer: 0, explanation: "JavaScript arrays use zero-based indexing." } },
-  { title: "Understand web APIs", goal: "An API lets software exchange data through defined requests and responses.", task: "Explain what a GET request asks a server to do and inspect a sample JSON response.", check: "Treat external data as untrusted input and handle network errors.", hint: "A GET request commonly retrieves a resource; JSON is a common data format.", quiz: { question: "What is JSON commonly used for in web APIs?", options: ["Styling web pages", "Representing structured data", "Compiling CSS"], answer: 1, explanation: "JSON represents structured data that clients and servers can exchange." } },
-  { title: "Debugging and version control", goal: "Debugging isolates problems; version control records project history.", task: "Find one intentional bug, fix it, then describe why a Git commit is useful.", check: "Small changes and clear commit messages make project history easier to understand.", hint: "Reproduce the issue, inspect the relevant code, change one thing and test again.", quiz: { question: "What does a Git commit record?", options: ["A snapshot of tracked project changes", "A live website preview", "A browser password"], answer: 0, explanation: "A commit records a set of tracked changes in the repository history." } },
-  { title: "Work with the DOM", goal: "The Document Object Model lets JavaScript read and update page elements.", task: "Select a heading by its ID and change its text when a button is clicked.", check: "Use specific selectors and check that an element exists before using it.", hint: "Use document.querySelector, addEventListener and textContent.", quiz: { question: "What does document.querySelector return when it finds a match?", options: ["The first matching element", "Every matching element", "A CSS stylesheet"], answer: 0, explanation: "querySelector returns the first matching element, or null if none is found." } },
-  { title: "Objects and data", goal: "Objects group related values under named properties.", task: "Create a student object with a name, subject and completedLessons count, then read its properties.", check: "Use clear property names and keep related data together.", hint: "Try const student = { name: 'Asha', subject: 'Science', completedLessons: 2 }.", quiz: { question: "How do you read the name property from an object called student?", options: ["student.name", "student->name", "student(name)"], answer: 0, explanation: "Dot notation reads a named property from an object." } },
-  { title: "Asynchronous JavaScript", goal: "Promises and async/await help manage work that finishes later.", task: "Write an async function that awaits a Promise and handles a possible error.", check: "Await only promise-like work and handle rejected requests with try/catch.", hint: "Use async function loadData() { try { const result = await fetch(url); } catch (error) { ... } }.", quiz: { question: "What does await do inside an async function?", options: ["Waits for a promise to settle before continuing", "Makes the whole browser stop", "Automatically fixes network errors"], answer: 0, explanation: "await pauses that async function until the promise settles; it does not block the whole browser." } },
-  { title: "Handle errors safely", goal: "Good programs validate input and show useful, non-sensitive error messages.", task: "Check that a form field is not empty before processing it and show a clear message when it is.", check: "Validate at the boundary and never expose passwords, API keys or private server details in error messages.", hint: "Trim the input, check its length and display a message near the field when invalid.", quiz: { question: "Where should untrusted user input be validated?", options: ["At the point it enters the system", "Only after a failure", "It does not need validation"], answer: 0, explanation: "Validate untrusted input at system boundaries, including on the server." } },
-  { title: "Plan and publish a project", goal: "A reliable release has a clear scope, tested changes and a rollback path.", task: "Write a short release checklist for one project: expected behaviour, checks, README and version-control commit.", check: "A successful build is useful evidence, but it does not replace testing the running application.", hint: "List the main user flow, one edge case, the checks to run and how you would restore the previous version.", quiz: { question: "What is a sensible step before publishing a change?", options: ["Run relevant checks and review the result", "Delete the previous version immediately", "Assume a successful compile proves everything"], answer: 0, explanation: "Run checks and review the actual behaviour before publishing; retain a way to roll back." } }
+type Theme = "midnight" | "ocean" | "light";
+type Lesson = { title:string; unit:string; goal:string; explain:string; example:string; analogy:string; task:string; hint:string; question:string; options:string[]; answer:number; why:string; visual:"web"|"box"|"function"|"array"|"api"|"git"|"async" };
+type Progress = { step:number; completed:number[]; quizPassed:number[] };
+const KEY="nexus-academy-progress-v2";
+const THEME_KEY="nexus-academy-theme-v1";
+const lessons:Lesson[]=[
+{unit:"Web foundations",title:"How a website works",goal:"Understand the three layers behind an interactive web page.",explain:"A browser combines three technologies. HTML creates the content and gives it meaning. CSS controls how that content looks. JavaScript makes the page respond to actions and data.",example:"A login screen uses HTML for its fields and button, CSS for spacing and colours, and JavaScript to validate the form when you press Sign in.",analogy:"Think of a theatre: HTML is the stage and props, CSS is the lighting and costume design, and JavaScript is the action performed by the actors.",task:"Hover over each layer in the 3D stack. Then describe what would happen if the CSS layer disappeared.",hint:"The content would still exist, but the browser would show its default presentation.",question:"Which layer is responsible for responding when a user clicks a button?",options:["HTML","CSS","JavaScript"],answer:2,why:"JavaScript can listen for click events and run a function in response.",visual:"web"},
+{unit:"HTML",title:"Build meaningful structure",goal:"Use elements to describe the meaning of page content.",explain:"HTML is a tree of elements. Most elements have an opening tag, content and a closing tag. Semantic elements such as main, nav, header and button communicate purpose to browsers and assistive technology.",example:"<main><h1>My workspace</h1><p>Build something useful.</p><button>Start</button></main>",analogy:"HTML is like an outline for a report: headings define sections and paragraphs contain the information.",task:"Identify the main heading, paragraph and action in the example. Explain why a real button is better than a clickable div.",hint:"A button has built-in keyboard and focus behaviour.",question:"Which element should contain the primary content of a page?",options:["<main>","<span>","<br>"],answer:0,why:"The main element identifies the dominant content of the document.",visual:"box"},
+{unit:"CSS",title:"Style with CSS",goal:"Understand selectors, declarations and the box model.",explain:"A CSS rule has a selector and a declaration block. Each declaration is a property-value pair. The box model describes content, padding, border and margin from the inside out.",example:"button { padding: 12px 18px; border-radius: 10px; background: #16c5d4; }",analogy:"Imagine a parcel: content is the item, padding is the protective space, border is the box wall, and margin is the gap from other parcels.",task:"Hover over the four layers of the box model. Notice how padding is inside the border and margin is outside it.",hint:"Use box-sizing: border-box for more predictable sizing.",question:"Which box-model region creates space outside the border?",options:["Content","Padding","Margin"],answer:2,why:"Margin is the outer spacing between an element and neighbouring elements.",visual:"box"},
+{unit:"JavaScript",title:"Make pages respond",goal:"Use variables and events to add behaviour.",explain:"JavaScript stores values in variables and runs instructions. An event listener waits for an event, such as a click, and then calls a function. This is the basis of interactive interfaces.",example:"const button = document.querySelector('button'); button.addEventListener('click', () => { console.log('Clicked'); });",analogy:"An event listener is like a doorbell: the code waits quietly until someone presses it, then performs the connected action.",task:"Trace the example: find the element, register the event, and identify the function that runs after a click.",hint:"The arrow function is the callback passed to addEventListener.",question:"What does addEventListener do?",options:["Creates an HTML element","Registers a function for an event","Changes a variable name"],answer:1,why:"It registers a callback that the browser invokes when the selected event occurs.",visual:"function"},
+{unit:"JavaScript",title:"Variables and data types",goal:"Choose suitable names and store different kinds of values.",explain:"A variable is a named reference to a value. Use const when you do not reassign the binding and let when you do. Common types include strings, numbers, booleans, arrays and objects.",example:"const username = 'Aditya'; let score = 0; const isReady = true;",analogy:"A variable is a labelled container. The label tells you what the value represents; the data type tells you what kind of value it holds.",task:"Read the three declarations and classify each value as string, number or boolean.",hint:"Text in quotes is a string; 0 is a number; true is a boolean.",question:"Which declaration prevents reassignment of the variable binding?",options:["let","const","var only"],answer:1,why:"A const binding cannot be reassigned after initialization.",visual:"box"},
+{unit:"JavaScript",title:"Functions and parameters",goal:"Package reusable instructions and return results.",explain:"A function groups instructions under a name. Parameters are inputs; return sends a result back to the caller. Calling a function executes its body.",example:"function add(a, b) { return a + b; }\nconst total = add(4, 6); // 10",analogy:"A function is a machine: give it inputs, it follows its steps, and it can produce an output.",task:"Follow the values through add(4, 6). What enters the function, and what comes back?",hint:"a receives 4 and b receives 6. The return expression evaluates to 10.",question:"What is the result of add(4, 6)?",options:["46","10","undefined"],answer:1,why:"The + operator adds the two numeric arguments, producing 10.",visual:"function"},
+{unit:"JavaScript",title:"Arrays and loops",goal:"Store ordered collections and process each item.",explain:"An array stores multiple values in order. Indexes start at zero. A loop repeats instructions, often once for each item in an array.",example:"const tools = ['HTML', 'CSS', 'JS'];\nfor (const tool of tools) console.log(tool);",analogy:"An array is a numbered shelf. A loop is a worker who visits each shelf position and performs the same task.",task:"Hover over each array slot and note its index. The first value has index zero, not one.",hint:"The for...of loop gives you each value directly, without needing an index.",question:"What is the index of 'HTML' in this array?",options:["0","1","-1"],answer:0,why:"JavaScript arrays use zero-based indexing.",visual:"array"},
+{unit:"JavaScript",title:"Objects and properties",goal:"Group related information using named properties.",explain:"An object stores related data as key-value pairs. Read a property with dot notation or bracket notation. Objects help model real things such as users, products and settings.",example:"const user = { name: 'Asha', level: 10 };\nconsole.log(user.name);",analogy:"An object is like a labelled record card: each field has a name and a value.",task:"Inspect the object and identify its two property names and their values.",hint:"name and level are keys; 'Asha' and 10 are values.",question:"How do you read the name property?",options:["user.name","user->name","user(name)"],answer:0,why:"Dot notation accesses a property using its key name.",visual:"box"},
+{unit:"Browser APIs",title:"Understand APIs",goal:"Learn how applications exchange structured data.",explain:"An API defines how one piece of software requests information or actions from another. HTTP methods describe intent: GET commonly retrieves data, POST commonly submits data. JSON is a common data format.",example:"fetch('/api/tasks').then(response => response.json()).then(data => console.log(data));",analogy:"An API is a restaurant menu and ordering process: the client makes a request, the server processes it, and a response comes back.",task:"Trace the request and response arrows. Identify which side sends the request and which side returns the data.",hint:"The browser is the client in this example; the API server responds.",question:"What is JSON mainly used for in web APIs?",options:["Styling pages","Representing structured data","Compiling JavaScript"],answer:1,why:"JSON represents structured data that clients and servers can exchange.",visual:"api"},
+{unit:"Browser APIs",title:"Async JavaScript",goal:"Handle work that completes later without blocking the page.",explain:"Network requests and timers take time. Promises represent work that may finish later. async/await makes promise-based code easier to read. Use try/catch to handle failures.",example:"async function loadTasks() { try { const r = await fetch('/api/tasks'); return await r.json(); } catch (error) { console.error(error); } }",analogy:"Ordering food takes time. You can continue doing other things while the kitchen prepares it; await lets one function resume when the order is ready.",task:"Find the await keywords and explain why the function is marked async.",hint:"await is used with promise-like work inside an async function.",question:"What does await do?",options:["Pauses the whole browser","Waits for a promise inside the async function","Automatically fixes errors"],answer:1,why:"await suspends that async function until the promise settles; it does not freeze the browser.",visual:"async"},
+{unit:"Debugging",title:"Debug systematically",goal:"Reproduce, isolate, fix and verify a problem.",explain:"Debugging is a process, not random editing. Reproduce the issue, read the error, locate the relevant code, form a hypothesis, make a small change and test again. Console and network tools provide evidence.",example:"console.log('value:', value);\n// Inspect the value before changing the logic.",analogy:"A detective follows evidence. A developer should do the same instead of changing several unrelated things at once.",task:"Write down one hypothesis for a bug before changing code. Then decide what observation would confirm or reject it.",hint:"A useful hypothesis predicts a specific result you can test.",question:"What should you do before changing code to fix a bug?",options:["Reproduce and inspect the problem","Rewrite the whole app","Delete the error message"],answer:0,why:"Reproducing and inspecting the issue gives evidence and narrows the cause.",visual:"function"},
+{unit:"Version control",title:"Work with Git",goal:"Understand commits and safe project history.",explain:"Git tracks changes to files over time. A commit records a snapshot with a message. Branches let you work on a change separately, and merges bring reviewed work together.",example:"git status\ngit add .\ngit commit -m 'Add lesson interaction'",analogy:"Git is a project timeline with named checkpoints. If a change causes trouble, history helps you compare or return to a known state.",task:"Hover over the branch diagram. Notice that a feature branch can be tested before it joins main.",hint:"A branch is a movable pointer to a line of commits.",question:"What does a Git commit record?",options:["A live website preview","A snapshot of tracked changes","A browser password"],answer:1,why:"A commit records tracked project changes and points to its parent history.",visual:"git"},
+{unit:"Safe engineering",title:"Validate input safely",goal:"Treat user input and external data as untrusted.",explain:"Validate data at the system boundary. Check type, length and allowed values. On the server, enforce the rules again because client-side checks can be bypassed. Never reveal passwords, tokens or private server details in errors.",example:"const name = input.trim();\nif (name.length < 1 || name.length > 60) throw new Error('Enter a valid name.');",analogy:"A building checks visitors at the entrance. It does not assume everyone who reaches the lobby was already approved.",task:"Identify the trim operation and the two length limits in the example.",hint:"trim removes surrounding whitespace; the checks enforce a sensible length range.",question:"Where must untrusted input be validated?",options:["Only in the browser","At system boundaries, including the server","Only after a crash"],answer:1,why:"Server-side validation is essential because client-side checks can be modified or skipped.",visual:"box"},
+{unit:"Release engineering",title:"Test and publish",goal:"Prepare a change for release with evidence and a rollback path.",explain:"A release should have a defined scope, relevant automated checks, manual review and clear notes. A successful build proves compilation, not that every user flow works. Keep a rollback path.",example:"1. Run tests\n2. Review the diff\n3. Test key flows\n4. Publish\n5. Monitor and roll back if needed",analogy:"A pilot uses a checklist before takeoff. Release checklists reduce the chance of missing a critical step.",task:"Create a short checklist for a project you built. Include one normal flow and one edge case.",hint:"Think about what happens with empty input, a slow connection or a missing file.",question:"What is a sensible step before publishing?",options:["Run relevant checks and review behaviour","Delete the previous version","Assume compilation proves everything"],answer:0,why:"Checks and behaviour review provide evidence; retaining rollback options limits release risk.",visual:"git"}
 ];
-
-const lessonFiles: ProjectFile[] = [
-  { name: "index.html", language: "HTML", content: "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"UTF-8\"><title>Academy practice</title><link rel=\"stylesheet\" href=\"styles.css\"></head>\n<body><main><h1>My learning project</h1><p id=\"message\">I am learning to build.</p><button id=\"action\">Try it</button></main><script src=\"app.js\"></script></body>\n</html>\n" },
-  { name: "styles.css", language: "CSS", content: "body { font-family: system-ui, sans-serif; margin: 2rem; background: #101d2d; color: #edf7ff; }\nbutton { padding: .7rem 1rem; cursor: pointer; }\n" },
-  { name: "app.js", language: "JavaScript", content: "document.querySelector(\"#action\").addEventListener(\"click\", () => {\n  document.querySelector(\"#message\").textContent = \"I added my first interaction!\";\n});\n" }
+const starter:ProjectFile[]=[
+{name:"index.html",language:"HTML",content:"<!doctype html>\n<html lang='en'><head><meta charset='UTF-8'><title>Academy lab</title><link rel='stylesheet' href='styles.css'></head><body><main><h1>My learning project</h1><p id='message'>I am learning to build.</p><button id='action'>Try it</button></main><script src='app.js'></script></body></html>"},
+{name:"styles.css",language:"CSS",content:"body { font-family: system-ui; margin: 2rem; background: #101d2d; color: #edf7ff; }\nbutton { padding: .7rem 1rem; cursor: pointer; }"},
+{name:"app.js",language:"JavaScript",content:"document.querySelector('#action').addEventListener('click', () => { document.querySelector('#message').textContent = 'I added my first interaction!'; });"}
 ];
-
-function readProgress(): AcademyProgress {
-  const fallback: AcademyProgress = { level: "Guided", step: 0, completed: [], quizPassed: [] };
-  try {
-    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (!value || typeof value !== "object") return fallback;
-    const level: Pace = ["Beginner", "Guided", "Challenge"].includes(value.level) ? value.level : "Guided";
-    const step = Number.isInteger(value.step) ? Math.min(lessons.length - 1, Math.max(0, value.step)) : 0;
-    const rawCompleted: unknown = (value as Record<string, unknown>).completed;
-    const completed: number[] = [];
-    if (Array.isArray(rawCompleted)) {
-      for (const item of rawCompleted as unknown[]) {
-        if (typeof item === "number" && Number.isInteger(item) && item >= 0 && item < lessons.length) {
-          completed.push(item);
-        }
-      }
-    }
-    const rawQuizPassed: unknown = (value as Record<string, unknown>).quizPassed;
-    const quizPassed = Array.isArray(rawQuizPassed) ? rawQuizPassed.filter((item): item is number => typeof item === "number" && Number.isInteger(item) && item >= 0 && item < lessons.length) : [];
-    return { level, step, completed: [...new Set<number>(completed)], quizPassed: [...new Set<number>(quizPassed)] };
-  } catch {
-    return fallback;
-  }
+function readProgress():Progress { try { const v=JSON.parse(localStorage.getItem(KEY)||"null"); if(!v)return {step:0,completed:[],quizPassed:[]}; const valid=(a:unknown)=>Array.isArray(a)?[...new Set(a.filter((n):n is number=>Number.isInteger(n)&&n>=0&&n<lessons.length))]:[]; return {step:Number.isInteger(v.step)?Math.max(0,Math.min(lessons.length-1,v.step)):0,completed:valid(v.completed),quizPassed:valid(v.quizPassed)}; } catch { return {step:0,completed:[],quizPassed:[]}; } }
+function Visual({kind}:{kind:Lesson["visual"]}) {
+ const [active,setActive]=useState(0);
+ const labels=kind==="web"?["HTML · structure","CSS · presentation","JavaScript · behaviour"]:kind==="box"?["Content","Padding","Border","Margin"]:kind==="array"?["0 · HTML","1 · CSS","2 · JS"]:kind==="api"?["Browser client","HTTP request","API server","JSON response"]:kind==="git"?["main","feature branch","review + merge"]:kind==="async"?["Start request","Other work continues","Promise resolves"]:["Input","Function","Output"];
+ return <div className={"academy-visual academy-visual-"+kind} aria-label="Interactive concept visual">
+  <div className="academy-visual-top"><span><Sparkles size={14}/> INTERACTIVE MODEL</span><small>Hover or tap a layer</small></div>
+  {kind==="web"?<div className="web-stack">{labels.map((l,i)=><button key={l} onMouseEnter={()=>setActive(i)} onFocus={()=>setActive(i)} onClick={()=>setActive(i)} className={active===i?"hot active":"hot"}><span className="stack-depth">{i+1}</span><b>{l}</b><small>{["Page content and meaning","Layout, colour and typography","Events, logic and updates"][i]}</small></button>)}</div>
+  :kind==="box"?<div className="box-model">{labels.map((l,i)=><button key={l} onMouseEnter={()=>setActive(i)} onFocus={()=>setActive(i)} onClick={()=>setActive(i)} className={"box-layer layer-"+i+(active===i?" active":"")}>{l}</button>)}</div>
+  :<div className="concept-flow">{labels.map((l,i)=><button key={l} onMouseEnter={()=>setActive(i)} onFocus={()=>setActive(i)} onClick={()=>setActive(i)} className={active===i?"hot active":"hot"}><span>{i+1}</span><b>{l}</b></button>)}</div>}
+  <p className="visual-caption">{kind==="web"?["The browser builds the page from semantic elements.","CSS styles the elements without changing their meaning.","JavaScript responds to events and updates the page."][active]:kind==="box"?["The actual text, image or other element content.","Space between content and the border.","The visible edge surrounding padding and content.","Space outside the border, separating neighbours."][active]:labels[active]}</p>
+ </div>;
 }
-
-export default function AcademyPanel({ onOpen }: Props) {
-  const [progress, setProgress] = useState<AcademyProgress>(readProgress);
-  const [tutorInput, setTutorInput] = useState("");
-  const [tutorBusy, setTutorBusy] = useState(false);
-  const [tutorError, setTutorError] = useState("");
-  const [tutorMessages, setTutorMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
-  const [quizSelection, setQuizSelection] = useState<number | null>(null);
-  const [quizFeedback, setQuizFeedback] = useState("");
-  const { level, step, completed } = progress;
-  const lesson = lessons[step];
-
-  useEffect(() => { setQuizSelection(null); setQuizFeedback(""); }, [step]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
-    } catch {
-      // Academy remains usable if browser storage is unavailable or full.
-    }
-  }, [progress]);
-
-  function startProject() {
-    const project = createProject("Academy - My first website", lessonFiles);
-    setActiveProject(project.id);
-    onOpen();
-  }
-
-  async function askTutor(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const question = tutorInput.trim();
-    if (!question || tutorBusy) return;
-    const context = "You are Nexus Academy, a patient programming tutor. Teach step by step, ask guiding questions when useful, explain errors clearly, and do not claim code was executed unless a runtime result is provided. Current lesson: " + lesson.title + ". Goal: " + lesson.goal + ". Task: " + lesson.task + ".";
-    const next = [...tutorMessages, { role: "user" as const, content: question }];
-    setTutorMessages(next);
-    setTutorInput("");
-    setTutorBusy(true);
-    setTutorError("");
-    try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: [{ role: "user", content: context }, ...next], timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata" })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || typeof data.reply !== "string" || !data.reply.trim()) {
-        throw new Error(data.error?.message || "The Academy tutor could not respond.");
-      }
-      setTutorMessages(current => [...current, { role: "assistant", content: data.reply }]);
-    } catch (error) {
-      setTutorError(error instanceof Error ? error.message : "Could not reach the Academy tutor.");
-    } finally {
-      setTutorBusy(false);
-    }
-  }
-
-  function checkQuiz() {
-    if (quizSelection === null) {
-      setQuizFeedback("Choose an answer before checking.");
-      return;
-    }
-    if (quizSelection === lesson.quiz.answer) {
-      setProgress(current => ({ ...current, quizPassed: current.quizPassed.includes(step) ? current.quizPassed : [...current.quizPassed, step] }));
-      setQuizFeedback("Correct. " + lesson.quiz.explanation);
-    } else {
-      setQuizFeedback("Not quite. Review the lesson hint and try again.");
-    }
-  }
-
-  function markDone() {
-    if (!progress.quizPassed.includes(step)) {
-      setQuizFeedback("Pass the knowledge check before completing this lesson.");
-      return;
-    }
-    setProgress(current => ({
-      ...current,
-      completed: current.completed.includes(step) ? current.completed : [...current.completed, step],
-      step: step < lessons.length - 1 ? step + 1 : step
-    }));
-    setQuizSelection(null);
-    setQuizFeedback("");
-  }
-
-  return <div className="feature-page">
-    <div className="feature-heading">
-      <div className="code-kicker">NEXUS ACADEMY</div>
-      <h1>Learn by building.</h1>
-      <p>15 structured lessons covering web foundations, JavaScript, APIs, debugging and release practice. Your progress is saved in this browser.</p>
-    </div>
-    <div className="academy-layout">
-      <aside className="lesson-list">
-        <label>Learning pace
-          <select value={level} onChange={event => setProgress(current => ({ ...current, level: event.target.value as Pace }))}>
-            <option>Beginner</option><option>Guided</option><option>Challenge</option>
-          </select>
-        </label>
-        {lessons.map((item, index) => <button key={item.title} className={step === index ? "lesson-link active" : "lesson-link"} onClick={() => setProgress(current => ({ ...current, step: index }))}>
-          <span>{completed.includes(index) ? <CheckCircle2 size={15}/> : index + 1}</span>{item.title}
-        </button>)}
-      </aside>
-      <article className="lesson-card">
-        <div className="lesson-progress">LESSON {step + 1} OF {lessons.length} · {completed.length} COMPLETED · {progress.quizPassed.length} CHECKS PASSED</div>
-        <h2>{lesson.title}</h2>
-        <p>{lesson.goal}</p>
-        <div className="lesson-task"><b>Your task</b><p>{lesson.task}</p></div>
-        {level !== "Challenge" && <div className="lesson-task"><b>{level === "Beginner" ? "Step-by-step hint" : "Hint"}</b><p>{lesson.hint}</p></div>}
-        {level !== "Challenge" && <div className="lesson-task"><b>What to remember</b><p>{lesson.check}</p></div>}
-        {level === "Challenge" && <small className="lesson-level">Challenge mode: try the task without hints, then use the checks in Nexus Code to review your work.</small>}
-        <section className="academy-quiz">
-          <div className="academy-quiz-heading"><b>Knowledge check</b><small>Pass this short check to complete the lesson.</small></div>
-          <p>{lesson.quiz.question}</p>
-          <div className="academy-quiz-options">{lesson.quiz.options.map((option, index) => <button type="button" key={option} className={quizSelection === index ? "selected" : ""} onClick={() => { setQuizSelection(index); setQuizFeedback(""); }}>{option}</button>)}</div>
-          <div className="academy-quiz-actions"><button type="button" onClick={checkQuiz} disabled={progress.quizPassed.includes(step)}>Check answer</button>{progress.quizPassed.includes(step) && <span><CheckCircle2 size={14}/> Passed</span>}</div>
-          {quizFeedback && <small className={progress.quizPassed.includes(step) ? "academy-quiz-feedback success" : "academy-quiz-feedback"}>{quizFeedback}</small>}
-        </section>
-        <section className="academy-tutor">
-          <div className="academy-tutor-heading"><Bot size={17}/><div><b>Ask the AI tutor</b><small>Questions are answered using this lesson as context.</small></div></div>
-          {tutorMessages.length > 0 && <div className="academy-tutor-thread">{tutorMessages.map((message,index)=><div className={message.role === "assistant" ? "academy-tutor-message assistant" : "academy-tutor-message user"} key={index}><b>{message.role === "assistant" ? "Nexus" : "You"}</b><p>{message.content}</p></div>)}</div>}
-          {tutorError && <p className="apierror">{tutorError}</p>}
-          <form onSubmit={askTutor}><input value={tutorInput} onChange={event => setTutorInput(event.target.value)} maxLength={1200} placeholder="Ask about this lesson…" aria-label="Ask the Academy tutor" /><button type="submit" disabled={!tutorInput.trim() || tutorBusy}><Send size={14}/>{tutorBusy ? "Thinking…" : "Ask"}</button></form>
-        </section>
-        <div className="lesson-controls">
-          <button onClick={() => setProgress(current => ({ ...current, step: Math.max(0, current.step - 1) }))} disabled={step === 0}>Previous</button>
-          <button className="primary-action" onClick={markDone}>{completed.includes(step) ? (step === lessons.length - 1 ? "Completed" : "Continue") : "Mark complete"} <ChevronRight size={15}/></button>
-        </div>
-        <button className="academy-code" onClick={startProject}><Code2 size={15}/> Create the lesson project in Code</button>
-        <small className="lesson-level">Selected pace: {level}. Lesson progress is stored locally on this device. AI tutoring requires the configured server-side provider.</small>
-      </article>
-    </div>
-  </div>;
+export default function AcademyPanel({onOpen}:Props) {
+ const [progress,setProgress]=useState<Progress>(readProgress);
+ const [theme,setTheme]=useState<Theme>(()=>{try{return (localStorage.getItem(THEME_KEY) as Theme)||"midnight"}catch{return "midnight"}});
+ const [showHint,setShowHint]=useState(false),[selection,setSelection]=useState<number|null>(null),[feedback,setFeedback]=useState("");
+ const [input,setInput]=useState(""),[messages,setMessages]=useState<{role:"user"|"assistant";content:string}[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const lesson=lessons[progress.step],passed=progress.quizPassed.includes(progress.step);
+ const percent=Math.round(progress.completed.length/lessons.length*100);
+ useEffect(()=>{localStorage.setItem(KEY,JSON.stringify(progress));},[progress]);
+ useEffect(()=>{localStorage.setItem(THEME_KEY,theme);},[theme]);
+ useEffect(()=>{setSelection(null);setFeedback("");setShowHint(false);},[progress.step]);
+ const grouped=useMemo(()=>lessons.reduce((acc,l,i)=>{(acc[l.unit] ||= []).push(i);return acc;},{} as Record<string,number[]>),[]);
+ async function askTutor(e:FormEvent){e.preventDefault();const q=input.trim();if(!q||busy)return;const next=[...messages,{role:"user" as const,content:q}];setMessages(next);setInput("");setBusy(true);setError("");try{const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:"You are Nexus Academy, a patient expert programming tutor. Explain with a concrete example and guide the learner step by step. Current lesson: "+lesson.title+". Concept: "+lesson.explain+". Example: "+lesson.example},...next]})});const d=await r.json().catch(()=>({}));if(!r.ok||typeof d.reply!=="string")throw new Error(d.error?.message||"Tutor unavailable.");setMessages(m=>[...m,{role:"assistant",content:d.reply}]);}catch(err){setError(err instanceof Error?err.message:"Tutor unavailable.");}finally{setBusy(false);}}
+ function check(){if(selection===null){setFeedback("Choose an answer first.");return;}if(selection===lesson.answer){setProgress(p=>({...p,quizPassed:p.quizPassed.includes(p.step)?p.quizPassed:[...p.quizPassed,p.step]}));setFeedback("Correct — "+lesson.why);}else setFeedback("Not quite. Revisit the explanation and visual, then try again.");}
+ function complete(){if(!passed){setFeedback("Complete the knowledge check before continuing.");return;}setProgress(p=>({...p,completed:p.completed.includes(p.step)?p.completed:[...p.completed,p.step],step:Math.min(lessons.length-1,p.step+1)}));}
+ function startProject(){const p=createProject("Academy - My first website",starter);setActiveProject(p.id);onOpen();}
+ return <div className={"feature-page academy-page academy-"+theme}>
+  <div className="academy-hero"><div><div className="code-kicker"><Sparkles size={13}/> NEXUS ACADEMY · LEARN BY DOING</div><h1>Build knowledge.<br/><em>One skill at a time.</em></h1><p>Short explanations, interactive models, guided practice and checkpoints. You move forward when you understand — not just when you click an answer.</p></div><div className="academy-hero-orb"><div className="orb-core"><Code2 size={36}/></div><span className="orb-ring ring-a"/><span className="orb-ring ring-b"/><span className="orb-dot dot-a"/><span className="orb-dot dot-b"/></div></div>
+  <div className="academy-toolbar"><div className="academy-progress"><div><b>{progress.completed.length} / {lessons.length} lessons</b><small>{percent}% course complete</small></div><div className="academy-progress-track"><i style={{width:percent+"%"}}/></div></div><label className="academy-theme"><Palette size={15}/><select value={theme} onChange={e=>setTheme(e.target.value as Theme)} aria-label="Academy theme"><option value="midnight">Midnight</option><option value="ocean">Ocean</option><option value="light">Light</option></select></label></div>
+  <div className="academy-shell"><aside className="academy-map"><div className="academy-map-title"><Target size={15}/> YOUR LEARNING PATH</div>{Object.entries(grouped).map(([unit,ids])=><section key={unit}><small>{unit}</small>{ids.map(i=><button key={i} onClick={()=>setProgress(p=>({...p,step:i}))} className={i===progress.step?"active":progress.completed.includes(i)?"done":""}><span>{progress.completed.includes(i)?<Check size={13}/>:i+1}</span>{lessons[i].title}</button>)}</section>)}</aside>
+  <main className="academy-lesson"><div className="academy-lesson-meta"><span>LESSON {progress.step+1} / {lessons.length}</span><span>{lesson.unit}</span></div><h2>{lesson.title}</h2><p className="academy-goal">{lesson.goal}</p>
+   <section className="academy-section"><div className="academy-section-title"><span>01</span><div><b>Understand the idea</b><small>Read the concept first</small></div></div><p className="academy-explain">{lesson.explain}</p><div className="academy-example"><div><Code2 size={14}/> EXAMPLE</div><pre>{lesson.example}</pre></div><div className="academy-analogy"><Lightbulb size={17}/><p><b>Think of it this way</b><br/>{lesson.analogy}</p></div></section>
+   <section className="academy-section"><div className="academy-section-title"><span>02</span><div><b>Explore the visual</b><small>Hover or tap parts to inspect them</small></div></div><Visual kind={lesson.visual}/></section>
+   <section className="academy-section"><div className="academy-section-title"><span>03</span><div><b>Try it yourself</b><small>Practice before the checkpoint</small></div></div><div className="academy-practice"><div><Zap size={16}/><b>Mini challenge</b></div><p>{lesson.task}</p><button className="academy-hint-button" onClick={()=>setShowHint(v=>!v)}><Eye size={14}/>{showHint?"Hide hint":"Reveal hint"}</button>{showHint&&<p className="academy-hint">{lesson.hint}</p>}</div></section>
+   <section className="academy-section"><div className="academy-section-title"><span>04</span><div><b>Knowledge checkpoint</b><small>Check your understanding</small></div></div><div className="academy-check"><p>{lesson.question}</p>{lesson.options.map((o,i)=><button key={o} onClick={()=>{setSelection(i);setFeedback("");}} className={selection===i?"selected":""}><span>{String.fromCharCode(65+i)}</span>{o}</button>)}<div className="academy-check-actions"><button onClick={check} disabled={passed}>{passed?"Checkpoint passed":"Check answer"}</button>{passed&&<CheckCircle2 size={17}/>}</div>{feedback&&<p className={passed?"academy-correct":"academy-feedback"}>{feedback}</p>}</div></section>
+   <section className="academy-section academy-tutor-section"><div className="academy-section-title"><span>05</span><div><b>Ask Nexus tutor</b><small>Ask why, request another example or get a hint</small></div></div><div className="academy-tutor"><div className="academy-tutor-heading"><Bot size={18}/><div><b>Lesson companion</b><small>Context-aware help for {lesson.title}</small></div></div>{messages.map((m,i)=><article key={i} className={"academy-tutor-message "+m.role}><b>{m.role==="user"?"You":"Nexus"}</b><p>{m.content}</p></article>)}{error&&<p className="apierror">{error}</p>}<form onSubmit={askTutor}><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Ask about this concept…" maxLength={1200}/><button disabled={!input.trim()||busy}><Send size={15}/>{busy?"Thinking":"Ask"}</button></form></div></section>
+   <div className="academy-navigation"><button onClick={()=>setProgress(p=>({...p,step:Math.max(0,p.step-1)}))} disabled={progress.step===0}><ChevronLeft size={16}/> Previous</button><button className="primary-action" onClick={complete} disabled={!passed||progress.step===lessons.length-1}>{progress.step===lessons.length-1?"Course complete":"Complete lesson & continue"} <ChevronRight size={16}/></button></div>
+   {progress.step===lessons.length-1&&passed&&<div className="academy-finish"><CheckCircle2 size={18}/> You completed the current learning path. Start a project to apply the skills.<button onClick={startProject}>Open project lab <Code2 size={15}/></button></div>}
+  </main></div>
+ </div>;
 }
