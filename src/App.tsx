@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import CodeWorkspace from "./CodeWorkspace";
 import ProjectsPanel from "./ProjectsPanel";
 import BuildPanel from "./BuildPanel";
@@ -6,6 +6,7 @@ import AcademyPanel from "./AcademyPanel";
 import ResearchPanel from "./ResearchPanel";
 import MarkdownMessage from "./MarkdownMessage";
 import CameraCapture from "./CameraCapture";
+import CinematicIntro from "./CinematicIntro";
 import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, ImagePlus, Layers3, Menu, MessageSquare, Microscope, Plus, Settings2, Sparkles, Terminal, X, Download } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy";
@@ -43,8 +44,8 @@ const items = [
 
 export default function App() {
   const [section, setSection] = useState<Section>("Chat");
-  const [introSection, setIntroSection] = useState<Section | null>(null);
-  useEffect(() => { if (!introSection) return; const timer = window.setTimeout(() => setIntroSection(null), 5000); return () => window.clearTimeout(timer); }, [introSection]);
+  const [introSection, setIntroSection] = useState<Section | null>("Chat");
+  const completeIntro = useCallback(() => setIntroSection(null), []);
   function openSection(next: Section) { setSection(next); setIntroSection(next); setMobile(false); }
   const [prompt, setPrompt] = useState("");
   const [selectedImage, setSelectedImage] = useState<AttachedImage | null>(null);
@@ -289,28 +290,13 @@ export default function App() {
           <button className="hamb" onClick={() => setMobile(true)}><Menu size={20} /></button>
           <div className="crumb">Workspace <span>/</span> <b>{section}</b></div>
           {installPrompt && !isInstalled && <button className="install-app" onClick={() => { void installApp(); }}><Download size={14}/> Install app</button>}
+          <button className="replay-intro" type="button" onClick={() => setIntroSection(section)} aria-label={"Replay " + section + " introduction"}>Replay intro</button>
           <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Appearance settings" aria-expanded={showAppearance} onClick={() => setShowAppearance(value => !value)}><Settings2 size={17} /></button>
             {showAppearance && <div className="appearance-menu"><b>Chat appearance</b><small>Choose a conversation theme</small>{(["midnight","ocean","light"] as const).map(theme => <button key={theme} className={chatTheme === theme ? "selected" : ""} onClick={() => { setChatTheme(theme); setShowAppearance(false); }}><span className={"theme-swatch " + theme}/>{theme[0].toUpperCase()+theme.slice(1)}{chatTheme === theme && <span className="theme-check">✓</span>}</button>)}</div>}</div>
         </header>
-        {introSection && <div className={"nexus-mode-intro intro-" + introSection.toLowerCase()} role="status" aria-live="polite">
-          <div className="intro-space-grid"/><div className="intro-particles"><i/><i/><i/><i/><i/><i/><i/><i/></div>
-          {introSection === "Code" ? <div className="intro-code-scene">
-            <div className="intro-screen screen-left"><span>const idea =</span><b>"Build something"</b><small>function create() {'{'} ... {'}'}</small></div>
-            <div className="intro-screen screen-right"><span>LIVE PREVIEW</span><b>01&nbsp; 10&nbsp; 11</b><small>Interface · Logic · Output</small></div>
-            <div className="intro-coder"><div className="coder-head"/><div className="coder-body"/><div className="coder-arm arm-left"/><div className="coder-arm arm-right"/></div>
-            <svg className="intro-golden-thread" viewBox="0 0 700 300" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 240 C120 30 190 280 320 145 S510 30 730 100"/></svg>
-            <div className="intro-gold-word">CODE</div>
-          </div> : <div className={"intro-3d-scene scene-" + introSection.toLowerCase()} aria-hidden="true">
-            {introSection === "Build" ? <div className="build-assembly"><div className="build-foundation"/><div className="build-block block-a"/><div className="build-block block-b"/><div className="build-block block-c"/><div className="build-block block-d"/><div className="build-block block-e"/><div className="build-screen"><i/><i/><i/><b/></div><div className="build-label">APPLICATION / READY</div></div> :
-            introSection === "Chat" ? <div className="chat-neural"><div className="neural-ring ring-a"/><div className="neural-ring ring-b"/><div className="neural-core">N</div><i/><i/><i/><i/><i/><div className="neural-wave"/></div> :
-            introSection === "Research" ? <div className="research-lab"><div className="research-orbit"/><div className="research-doc doc-a"><b>DATA</b><i/><i/><i/></div><div className="research-doc doc-b"><b>INSIGHT</b><i/><i/><i/></div><div className="research-scan"/></div> :
-            introSection === "Projects" ? <div className="project-stack"><div className="project-folder folder-a"><b>PROJECT 01</b><i/><i/></div><div className="project-folder folder-b"><b>PROJECT 02</b><i/><i/></div><div className="project-folder folder-c"><b>WORKSPACE</b><i/><i/></div><div className="project-link link-a"/><div className="project-link link-b"/></div> :
-            <div className="academy-world"><div className="academy-planet"><span/></div><div className="academy-orbit orbit-a"/><div className="academy-orbit orbit-b"/><div className="academy-lesson-node node-a">01</div><div className="academy-lesson-node node-b">02</div><div className="academy-lesson-node node-c">03</div></div>}
-          </div>}
-          <div className="intro-copy"><span>NEXUS WORKSPACE · INITIALIZING</span><h2>{introSection.toUpperCase()}</h2><p>{({Chat:"Ideas become conversations.",Code:"Think it. Write it. Run it.",Build:"Turn an idea into an application.",Research:"Explore information. Find the signal.",Projects:"Your work, connected in one place.",Academy:"Learn concepts by building and experimenting."} as Record<Section,string>)[introSection]}</p><div className="intro-progress"><i/></div></div>
-        </div>}
+        {introSection && <CinematicIntro section={introSection} onComplete={completeIntro} />}
         <section className="content">
-          {section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => openSection("Code")} onCreate={() => openSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => setSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => setSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
+          {section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => openSection("Code")} onCreate={() => openSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => openSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => openSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
             <div className="welcome">
               <div className="eyebrow">— YOUR AI CREATION WORKSPACE —</div>
               <div className="hero"><Sparkles size={24} /></div>
