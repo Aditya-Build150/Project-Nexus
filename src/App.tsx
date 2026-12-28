@@ -62,7 +62,9 @@ export default function App() {
   const [accessPassword, setAccessPassword] = useState("");
   const [accessError, setAccessError] = useState("");
   const [accessBusy, setAccessBusy] = useState(false);
-  const [showAppearance, setShowAppearance] = useState(false);\n  const [showPlusMenu, setShowPlusMenu] = useState(false);\n  const [toolNotice, setToolNotice] = useState("");
+  const [showAppearance, setShowAppearance] = useState(false);
+  const [showPlusMenu, setShowPlusMenu] = useState(false);
+  const [toolNotice, setToolNotice] = useState("");
   const [chatTheme, setChatTheme] = useState<"midnight" | "ocean" | "light">(() => { try { return (localStorage.getItem(CHAT_THEME_KEY) as "midnight" | "ocean" | "light") || "midnight"; } catch { return "midnight"; } });
 
   useEffect(() => {
@@ -323,7 +325,8 @@ export default function App() {
         </section>
         <div className="composerwrap">
           {section === "Chat" && <div className="composer">
-            {toolNotice && <div className="tool-notice" role="status">{toolNotice}<button type="button" onClick={() => setToolNotice("")} aria-label="Dismiss">×</button></div>}\n            {selectedImage && <div className="image-attachment"><img src={selectedImage.dataUrl} alt="Selected attachment" /><span>{selectedImage.name}</span><button type="button" aria-label="Remove image" onClick={() => setSelectedImage(null)}><X size={15} /></button></div>}
+            {toolNotice && <div className="tool-notice" role="status">{toolNotice}<button type="button" onClick={() => setToolNotice("")} aria-label="Dismiss">×</button></div>}
+            {selectedImage && <div className="image-attachment"><img src={selectedImage.dataUrl} alt="Selected attachment" /><span>{selectedImage.name}</span><button type="button" aria-label="Remove image" onClick={() => setSelectedImage(null)}><X size={15} /></button></div>}
             <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder="Ask Nexus anything or describe what you want to build..." />
             <div className="composer-actions">
               <span><Terminal size={13} /> Nexus assistant · {busy ? "Working…" : selectedImage ? "Image understanding ready" : "Backend API"}</span>
