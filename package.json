@@ -14,10 +14,12 @@
     "react": "latest",
     "react-dom": "latest",
     "typescript": "^5.9.3",
-    "vite": "latest"
+    "vite": "latest",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "@types/react": "latest",
-    "@types/react-dom": "latest"
+    "@types/react-dom": "latest",
+    "@types/three": "^0.180.0"
   }
 }
