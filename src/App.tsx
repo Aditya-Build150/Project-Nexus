@@ -9,7 +9,7 @@ import CameraCapture from "./CameraCapture";
 import AuthGate from "./AuthGate";
 import { supabase } from "./lib/supabase";
 const CinematicIntro = lazy(() => import("./CinematicIntro"));
-import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, Image, Layers3, Menu, MessageSquare, Microscope, Plus, Puzzle, Settings2, Sparkles, Terminal, X, Download, Upload, WandSparkles, Pencil } from "lucide-react";
+import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, Image, Layers3, Menu, MessageSquare, Microscope, Plus, Puzzle, Settings2, Sparkles, Terminal, X, Download, Upload, WandSparkles, Pencil, UserRound, SlidersHorizontal, Palette, CircleHelp, Bug, LogOut } from "lucide-react";
 
 type Section = "Chat" | "Code" | "Build" | "Research" | "Projects" | "Academy" | "Plugins";
 type AttachedImage = { name: string; mimeType: string; data: string; dataUrl: string };
@@ -65,10 +65,20 @@ export default function App() {
   const [accessError, setAccessError] = useState("");
   const [accessBusy, setAccessBusy] = useState(false);
   const [showAppearance, setShowAppearance] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profilePanel, setProfilePanel] = useState<"Settings" | "Preferences" | "Personalization" | "Help" | "Bug Report" | null>(null);
+  const [bugReportText, setBugReportText] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
   const [showPlusMenu, setShowPlusMenu] = useState(false);
   const [toolNotice, setToolNotice] = useState("");
   const [imageMode, setImageMode] = useState(false);
   const [chatTheme, setChatTheme] = useState<"midnight" | "ocean" | "light">(() => { try { return (localStorage.getItem(CHAT_THEME_KEY) as "midnight" | "ocean" | "light") || "midnight"; } catch { return "midnight"; } });
+
+  useEffect(() => {
+    let active = true;
+    if (supabase) supabase.auth.getUser().then(({ data }) => { if (active) setAccountEmail(data.user?.email || ""); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     try {
@@ -350,8 +360,23 @@ export default function App() {
           <button className="replay-intro" type="button" onClick={() => setIntroSection(section)} aria-label={"Replay " + section + " introduction"}>Replay intro</button>
           <div className="model"><span aria-hidden="true">●</span> {apiStatus === "checking" ? "Checking API…" : apiStatus === "ready" ? "AI provider ready" : apiStatus === "unconfigured" ? "API online · AI key missing" : "API offline"} <button aria-label="Appearance settings" aria-expanded={showAppearance} onClick={() => setShowAppearance(value => !value)}><Settings2 size={17} /></button>
             {showAppearance && <div className="appearance-menu"><b>Chat appearance</b><small>Choose a conversation theme</small>{(["midnight","ocean","light"] as const).map(theme => <button key={theme} className={chatTheme === theme ? "selected" : ""} onClick={() => { setChatTheme(theme); setShowAppearance(false); }}><span className={"theme-swatch " + theme}/>{theme[0].toUpperCase()+theme.slice(1)}{chatTheme === theme && <span className="theme-check">✓</span>}</button>)}</div>}</div>
+          <div className="profile-wrap">
+            <button className="profile-trigger" type="button" aria-expanded={profileOpen} onClick={() => { setProfileOpen(value => !value); setShowAppearance(false); }}><UserRound size={17}/><span>Profile</span></button>
+            {profileOpen && <div className="profile-menu" role="menu">
+              <div className="profile-menu-account"><b>Personal workspace</b><small>{accountEmail || "Signed-in Nexus account"}</small></div>
+              {([{label:"Settings",icon:Settings2,desc:"Account and security"},{label:"Preferences",icon:SlidersHorizontal,desc:"Workspace defaults"},{label:"Personalization",icon:Palette,desc:"Appearance and experience"},{label:"Help",icon:CircleHelp,desc:"Guides and shortcuts"},{label:"Bug Report",icon:Bug,desc:"Report a problem"}] as const).map(({label,icon:Icon,desc}) => <button key={label} role="menuitem" onClick={() => { setProfilePanel(label); setProfileOpen(false); }}><Icon size={16}/><span><b>{label}</b><small>{desc}</small></span></button>)}
+              <button className="profile-signout" role="menuitem" onClick={async () => { if (supabase) await supabase.auth.signOut(); }}><LogOut size={16}/><span><b>Sign out</b><small>End this Nexus session</small></span></button>
+            </div>}
+          </div>
         </header>
         {introSection && <Suspense fallback={<div className="cinematic-intro cinematic-loading">INITIALIZING NEXUS 3D ENGINE…</div>}><CinematicIntro section={introSection} onComplete={completeIntro} /></Suspense>}
+        {profilePanel && <div className="profile-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setProfilePanel(null); }}><section className="profile-panel" role="dialog" aria-modal="true" aria-labelledby="profile-panel-title"><div className="profile-panel-head"><div><small>PERSONAL WORKSPACE</small><h2 id="profile-panel-title">{profilePanel}</h2></div><button aria-label="Close profile panel" onClick={() => setProfilePanel(null)}><X size={18}/></button></div>
+          {profilePanel === "Settings" && <div className="profile-panel-body"><h3>Account</h3><p>Signed in as <b>{accountEmail || "your Nexus account"}</b>.</p><h3>Security</h3><p>Your password is managed securely by Supabase. Never share it in chat. Use the account recovery option on the sign-in screen if you need to reset it.</p><p className="profile-muted">Session and account protections remain enabled.</p></div>}
+          {profilePanel === "Preferences" && <div className="profile-panel-body"><h3>Workspace preferences</h3><p>Choose the default conversation appearance.</p><div className="profile-theme-options">{(["midnight","ocean","light"] as const).map(theme => <button key={theme} className={chatTheme === theme ? "active" : ""} onClick={() => { setChatTheme(theme); try { localStorage.setItem(CHAT_THEME_KEY,theme); } catch {} }}><span className={"theme-swatch "+theme}/>{theme[0].toUpperCase()+theme.slice(1)}</button>)}</div><p className="profile-muted">Your theme is saved in this browser.</p></div>}
+          {profilePanel === "Personalization" && <div className="profile-panel-body"><h3>Personalize Nexus</h3><p>Choose a visual theme for your workspace. More profile and assistant-personality controls can be added here later.</p><div className="profile-theme-options">{(["midnight","ocean","light"] as const).map(theme => <button key={theme} className={chatTheme === theme ? "active" : ""} onClick={() => { setChatTheme(theme); try { localStorage.setItem(CHAT_THEME_KEY,theme); } catch {} }}><span className={"theme-swatch "+theme}/>{theme[0].toUpperCase()+theme.slice(1)}</button>)}</div></div>}
+          {profilePanel === "Help" && <div className="profile-panel-body"><h3>Using Nexus</h3><ul><li>Choose Chat to ask questions and explore ideas.</li><li>Use Code to write and check projects.</li><li>Use Build to create applications.</li><li>Use Research to investigate topics.</li><li>Use Projects to organize your work.</li><li>Use Plugins to explore integrations.</li></ul><p className="profile-muted">Keyboard shortcut: Shift + Enter adds a new line in chat.</p></div>}
+          {profilePanel === "Bug Report" && <div className="profile-panel-body"><h3>Describe the issue</h3><p>Include what you were doing and what went wrong. Do not include passwords, API keys, or private chat content.</p><textarea value={bugReportText} onChange={event => setBugReportText(event.target.value)} placeholder="Describe the bug…" rows={5}/><button className="profile-primary" onClick={() => { const report = "Project Nexus bug report\nAccount: "+(accountEmail || "Not available")+"\nSection: "+section+"\nBrowser: "+navigator.userAgent+"\n\n"+bugReportText; void navigator.clipboard?.writeText(report); }}>Copy bug report</button><p className="profile-muted">This copies a report for you to send to the Nexus owner; it does not submit automatically.</p></div>}
+        </section></div>}
         <section className="content">
           {section === "Plugins" ? <div className="plugins-stage"><div className="plugins-arrival"><div className="plugins-arrival-icon"><Puzzle size={24} /></div><div className="plugins-arrival-copy"><span>THE NEXUS EXTENSION HUB</span><h1>Add your plugins</h1><p>Bring your favourite tools and services into one connected workspace.</p></div><div className="plugins-arrival-mark"><Plus size={22} /></div></div><div className="plugins-stage-note">PLUGIN CONNECTIONS · READY TO BE CONFIGURED</div></div> : section === "Code" ? <CodeWorkspace key="code-workspace" /> : section === "Projects" ? <ProjectsPanel onOpen={() => openSection("Code")} onCreate={() => openSection("Build")} /> : section === "Build" ? <BuildPanel onOpen={() => openSection("Code")} /> : section === "Academy" ? <AcademyPanel onOpen={() => openSection("Code")} /> : section === "Research" ? <ResearchPanel /> : messages.length === 0 ? (
             <div className="welcome">
