@@ -561,7 +561,7 @@ async function generateProjectWithGemini({ prompt, kind }) {
 
 async function authenticateSupabaseRequest(request) {
   const authorization = String(request.headers.authorization || "");
-  const tokenMatch = authorization.match(/^Bearer\\s+(.+)$/i);
+  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
   if (!tokenMatch) {
     throw providerError("Sign in to your Nexus account before using the Nexus API.", 401, "AUTH_REQUIRED");
   }
