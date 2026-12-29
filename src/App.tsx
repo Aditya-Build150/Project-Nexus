@@ -6,6 +6,7 @@ import AcademyPanel from "./AcademyPanel";
 import ResearchPanel from "./ResearchPanel";
 import MarkdownMessage from "./MarkdownMessage";
 import CameraCapture from "./CameraCapture";
+import AuthGate from "./AuthGate";
 const CinematicIntro = lazy(() => import("./CinematicIntro"));
 import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, Image, Layers3, Menu, MessageSquare, Microscope, Plus, Puzzle, Settings2, Sparkles, Terminal, X, Download, Upload, WandSparkles, Pencil } from "lucide-react";
 
@@ -315,6 +316,7 @@ export default function App() {
   }
 
   return (
+    <AuthGate>
     <div className={"shell nexus-theme-" + chatTheme}>
       <aside className={mobile ? "sidebar open" : "sidebar"}>
         <div className="brand">
@@ -396,5 +398,6 @@ export default function App() {
         </div>
       </main>
     </div>
+    </AuthGate>
   );
 }
