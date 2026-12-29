@@ -558,6 +558,45 @@ async function generateProjectWithGemini({ prompt, kind }) {
   return { files, model: generation.model };
 }
 
+
+async function authenticateSupabaseRequest(request) {
+  const authorization = String(request.headers.authorization || "");
+  const tokenMatch = authorization.match(/^Bearer\\s+(.+)$/i);
+  if (!tokenMatch) {
+    throw providerError("Sign in to your Nexus account before using the Nexus API.", 401, "AUTH_REQUIRED");
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!supabaseUrl || !publishableKey) {
+    throw providerError("Nexus account authentication is not configured on the server.", 503, "AUTH_NOT_CONFIGURED");
+  }
+
+  let authResponse;
+  try {
+    authResponse = await fetch(new URL("/auth/v1/user", supabaseUrl), {
+      headers: {
+        apikey: publishableKey,
+        Authorization: "Bearer " + tokenMatch[1],
+        Accept: "application/json"
+      },
+      signal: AbortSignal.timeout(8000)
+    });
+  } catch {
+    throw providerError("Nexus could not verify your account right now. Try again.", 503, "AUTH_PROVIDER_UNAVAILABLE");
+  }
+
+  if (!authResponse.ok) {
+    throw providerError("Your Nexus session is invalid or expired. Sign in again.", 401, "INVALID_SESSION");
+  }
+
+  const user = await authResponse.json().catch(() => null);
+  if (!user || typeof user.id !== "string") {
+    throw providerError("Nexus could not verify your account.", 401, "INVALID_SESSION");
+  }
+  return user;
+}
+
 export function createNexusServer() {
   return createServer(async (request, response) => {
     const origin = request.headers.origin;
@@ -566,7 +605,7 @@ export function createNexusServer() {
       response.setHeader("Vary", "Origin");
     }
     response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    response.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
 
     if (request.method === "OPTIONS") {
       response.writeHead(204);
@@ -618,6 +657,33 @@ export function createNexusServer() {
         creator: "Aditya Anmol",
         capabilities: { chat: true, codeDiagnostics: true, projectBuild: true, liveResearch: true, liveNews: true, academicResearch: true, liveWeather: true, imageUnderstanding: true, imageGeneration: Boolean(process.env.GEMINI_API_KEY), isolatedExecution: false, browserSandbox: true, pwaInstallable: true, desktopApp: false }
       });
+      return;
+    }
+
+
+    if (request.method === "POST" && url.pathname === "/api/v1/chat") {
+      try {
+        const user = await authenticateSupabaseRequest(request);
+        const body = await readJson(request);
+        const validationError = validateMessages(body.messages);
+        if (validationError) {
+          sendJson(response, 400, { error: { code: "INVALID_MESSAGES", message: validationError } });
+          return;
+        }
+        const liveContext = await retrieveLiveContext(body.messages);
+        const generated = await generateWithGemini(body.messages, body.timeZone, liveContext);
+        sendJson(response, 200, {
+          reply: generated.text,
+          provider: "gemini",
+          model: generated.model,
+          apiVersion: "v1",
+          account: { id: user.id }
+        });
+      } catch (error) {
+        sendJson(response, error.statusCode || 500, {
+          error: { code: error.code || "NEXUS_API_ERROR", message: error.message || "The Nexus API request could not be processed." }
+        });
+      }
       return;
     }
 
