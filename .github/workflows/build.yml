@@ -2,7 +2,7 @@ name: Project Nexus build check
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/nexus-api-gateway]
   pull_request:
     branches: [main]
 

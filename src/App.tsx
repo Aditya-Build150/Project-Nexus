@@ -7,6 +7,7 @@ import ResearchPanel from "./ResearchPanel";
 import MarkdownMessage from "./MarkdownMessage";
 import CameraCapture from "./CameraCapture";
 import AuthGate from "./AuthGate";
+import { supabase } from "./lib/supabase";
 const CinematicIntro = lazy(() => import("./CinematicIntro"));
 import { Activity, ArrowUp, BookOpen, Camera, Code2, FolderKanban, Image, Layers3, Menu, MessageSquare, Microscope, Plus, Puzzle, Settings2, Sparkles, Terminal, X, Download, Upload, WandSparkles, Pencil } from "lucide-react";
 
@@ -213,9 +214,17 @@ export default function App() {
     setBusy(true);
     try {
       const lastImage = nextMessages[nextMessages.length - 1]?.image;
-      const response = await fetch(API_URL + (lastImage ? "/api/vision" : "/api/chat"), {
+      if (!supabase) throw new Error("Nexus account authentication is not configured.");
+      const { data: authData, error: authError } = await supabase.auth.getSession();
+      if (authError || !authData.session?.access_token) {
+        throw new Error("Your Nexus session has expired. Sign in again.");
+      }
+      const response = await fetch(API_URL + (lastImage ? "/api/vision" : "/api/v1/chat"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + authData.session.access_token
+        },
         body: JSON.stringify({
           messages: nextMessages.slice(-30).map(({ role, content }) => ({ role, content })),
           ...(lastImage ? { image: { mimeType: lastImage.mimeType, data: lastImage.data } } : {}),
